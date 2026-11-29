@@ -22,6 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import dynamic from "next/dynamic";
 import { EmptyState, ErrorState } from "@/components/shared/states";
+import { useTranslation } from "@/lib/i18n-store";
 
 const ModelViewer = dynamic(() => import("@/components/three/model-viewer"), {
   ssr: false,
@@ -128,17 +129,18 @@ export function MiniPager({
   onPage: (p: number) => void;
   className?: string;
 }) {
+  const isEn = useTranslation((s) => s.language === "EN");
   if (totalPages <= 1) return null;
   return (
     <div className={cn("flex items-center justify-center gap-3 pt-2", className)}>
-      <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Halaman sebelumnya">
-        <ChevronLeft className="h-4 w-4" /> Sebelumnya
+      <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label={isEn ? "Previous page" : "Halaman sebelumnya"}>
+        <ChevronLeft className="h-4 w-4" /> {isEn ? "Previous" : "Sebelumnya"}
       </Button>
       <span className="text-xs font-semibold text-muted-foreground">
-        Halaman {page} dari {totalPages}
+        {isEn ? `Page ${page} of ${totalPages}` : `Halaman ${page} dari ${totalPages}`}
       </span>
-      <Button type="button" variant="outline" size="sm" disabled={page >= totalPages} onClick={() => onPage(page + 1)} aria-label="Halaman berikutnya">
-        Berikutnya <ChevronRight className="h-4 w-4" />
+      <Button type="button" variant="outline" size="sm" disabled={page >= totalPages} onClick={() => onPage(page + 1)} aria-label={isEn ? "Next page" : "Halaman berikutnya"}>
+        {isEn ? "Next" : "Berikutnya"} <ChevronRight className="h-4 w-4" />
       </Button>
     </div>
   );

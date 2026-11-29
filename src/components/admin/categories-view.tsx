@@ -22,6 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState, ErrorState } from "@/components/shared/states";
+import { useTranslation } from "@/lib/i18n-store";
 import {
   BookOpen,
   Drama,
@@ -38,15 +39,15 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-const ICON_OPTIONS: { value: string; label: string; icon: LucideIcon }[] = [
-  { value: "landmark", label: "Landmark & Bangunan", icon: Landmark },
-  { value: "shirt", label: "Pakaian & Tekstil", icon: Shirt },
-  { value: "music", label: "Musik & Alat Musik", icon: Music },
-  { value: "drama", label: "Seni Pertunjukan", icon: Drama },
-  { value: "utensils-crossed", label: "Kuliner", icon: UtensilsCrossed },
-  { value: "book-open", label: "Sastra & Naskah", icon: BookOpen },
-  { value: "palette", label: "Seni Rupa & Kriya", icon: Palette },
-  { value: "theater", label: "Teater & Ritual", icon: Theater },
+const ICON_OPTIONS: { value: string; label: string; labelEn: string; icon: LucideIcon }[] = [
+  { value: "landmark", label: "Landmark & Bangunan", labelEn: "Landmarks & Architecture", icon: Landmark },
+  { value: "shirt", label: "Pakaian & Tekstil", labelEn: "Attire & Textiles", icon: Shirt },
+  { value: "music", label: "Musik & Alat Musik", labelEn: "Music & Instruments", icon: Music },
+  { value: "drama", label: "Seni Pertunjukan", labelEn: "Performing Arts", icon: Drama },
+  { value: "utensils-crossed", label: "Kuliner", labelEn: "Culinary", icon: UtensilsCrossed },
+  { value: "book-open", label: "Sastra & Naskah", labelEn: "Literature & Manuscripts", icon: BookOpen },
+  { value: "palette", label: "Seni Rupa & Kriya", labelEn: "Fine Arts & Crafts", icon: Palette },
+  { value: "theater", label: "Teater & Ritual", labelEn: "Theater & Rituals", icon: Theater },
 ];
 
 export function CategoryIcon({ name, className }: { name?: string | null; className?: string }) {
@@ -66,6 +67,7 @@ interface FormState {
 const EMPTY: FormState = { name: "", slug: "", description: "", icon: "landmark", sortOrder: "0" };
 
 export function CategoriesView() {
+  const isEn = useTranslation((s) => s.language === "EN");
   const user = useAuth((s) => s.user);
   const canManage = !!user && (user.role === "SUPER_ADMIN" || user.role === "EDITOR");
 
@@ -103,10 +105,10 @@ export function CategoriesView() {
 
   const save = async () => {
     const errs: Record<string, string> = {};
-    if (!form.name.trim()) errs.name = "Nama kategori wajib diisi.";
+    if (!form.name.trim()) errs.name = isEn ? "Category name is required." : "Nama kategori wajib diisi.";
     setFieldErrors(errs);
     if (Object.keys(errs).length > 0) {
-      toast.error("Periksa kembali formulir kategori.");
+      toast.error(isEn ? "Please check the category form." : "Periksa kembali formulir kategori.");
       return;
     }
     setSaving(true);
@@ -120,10 +122,10 @@ export function CategoriesView() {
     try {
       if (editing) {
         await api.admin.categories.update(editing.id, payload);
-        toast.success(`Kategori “${payload.name}” diperbarui.`);
+        toast.success(isEn ? `Category "${payload.name}" updated.` : `Kategori “${payload.name}” diperbarui.`);
       } else {
         await api.admin.categories.create(payload);
-        toast.success(`Kategori “${payload.name}” ditambahkan.`);
+        toast.success(isEn ? `Category "${payload.name}" added.` : `Kategori “${payload.name}” ditambahkan.`);
       }
       setDialogOpen(false);
       await listQ.refetch();
@@ -132,7 +134,7 @@ export function CategoriesView() {
         if (e.fields) setFieldErrors(e.fields);
         toast.error(e.message);
       } else {
-        toast.error("Terjadi kesalahan tak terduga.");
+        toast.error(isEn ? "An unexpected error occurred." : "Terjadi kesalahan tak terduga.");
       }
     } finally {
       setSaving(false);
@@ -143,10 +145,10 @@ export function CategoriesView() {
     setBusyDeleteId(c.id);
     try {
       await api.admin.categories.delete(c.id);
-      toast.success(`Kategori “${c.name}” dihapus.`);
+      toast.success(isEn ? `Category "${c.name}" deleted.` : `Kategori “${c.name}” dihapus.`);
       await listQ.refetch();
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : "Gagal menghapus kategori.");
+      toast.error(e instanceof ApiError ? e.message : isEn ? "Failed to delete category." : "Gagal menghapus kategori.");
     } finally {
       setBusyDeleteId(null);
     }
@@ -156,12 +158,14 @@ export function CategoriesView() {
     <div className="mx-auto max-w-6xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold tracking-tight text-brand-ink sm:text-2xl">Kategori</h1>
-          <p className="text-sm text-muted-foreground">Pengelompokan objek budaya untuk katalog & filter jelajah.</p>
+          <h1 className="text-xl font-extrabold tracking-tight text-brand-ink sm:text-2xl">{isEn ? "Categories" : "Kategori"}</h1>
+          <p className="text-sm text-muted-foreground">
+            {isEn ? "Cultural item classifications for the catalog & exploration filters." : "Pengelompokan objek budaya untuk katalog & filter jelajah."}
+          </p>
         </div>
         {canManage && (
           <Button onClick={openCreate} className="bg-[#8C5E3C] hover:bg-[#6E472D] text-white font-bold cursor-pointer">
-            <PlusCircle className="h-4 w-4 mr-1.5" /> Kategori
+            <PlusCircle className="h-4 w-4 mr-1.5" /> {isEn ? "Add Category" : "Kategori"}
           </Button>
         )}
       </div>
@@ -176,18 +180,23 @@ export function CategoriesView() {
             ))}
           </div>
         ) : rows.length === 0 ? (
-          <EmptyState icon={Shapes} title="Belum ada kategori" message="Buat kategori pertama untuk mengelompokkan objek budaya." className="border-0 bg-transparent" />
+          <EmptyState
+            icon={Shapes}
+            title={isEn ? "No categories yet" : "Belum ada kategori"}
+            message={isEn ? "Create your first category to group cultural items." : "Buat kategori pertama untuk mengelompokkan objek budaya."}
+            className="border-0 bg-transparent"
+          />
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Nama</TableHead>
+                <TableHead>{isEn ? "Name" : "Nama"}</TableHead>
                 <TableHead className="hidden font-mono sm:table-cell">Slug</TableHead>
-                <TableHead className="hidden md:table-cell">Deskripsi</TableHead>
-                <TableHead className="text-right">Objek</TableHead>
+                <TableHead className="hidden md:table-cell">{isEn ? "Description" : "Deskripsi"}</TableHead>
+                <TableHead className="text-right">{isEn ? "Items" : "Objek"}</TableHead>
                 {canManage && (
                   <TableHead className="w-28 text-right">
-                    <span className="sr-only">Aksi</span>
+                    <span className="sr-only">{isEn ? "Actions" : "Aksi"}</span>
                   </TableHead>
                 )}
               </TableRow>
@@ -215,18 +224,22 @@ export function CategoriesView() {
                   {canManage && (
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(c)} aria-label={`Edit kategori ${c.name}`}>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(c)} aria-label={isEn ? `Edit category ${c.name}` : `Edit kategori ${c.name}`}>
                           <Pencil className="h-4 w-4" />
                         </Button>
                         <ConfirmDialog
                           trigger={
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" aria-label={`Hapus kategori ${c.name}`}>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" aria-label={isEn ? `Delete category ${c.name}` : `Hapus kategori ${c.name}`}>
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           }
-                          title="Hapus kategori?"
-                          description={`Kategori “${c.name}” akan dihapus. Jika masih dipakai objek budaya, server akan menolak.`}
-                          confirmLabel="Ya, hapus"
+                          title={isEn ? "Delete category?" : "Hapus kategori?"}
+                          description={
+                            isEn
+                              ? `Category "${c.name}" will be deleted. If still linked to cultural items, the server will reject the request.`
+                              : `Kategori “${c.name}” akan dihapus. Jika masih dipakai objek budaya, server akan menolak.`
+                          }
+                          confirmLabel={isEn ? "Yes, delete" : "Ya, hapus"}
                           destructive
                           loading={busyDeleteId === c.id}
                           onConfirm={() => void doDelete(c)}
@@ -240,19 +253,20 @@ export function CategoriesView() {
           </Table>
         )}
       </Card>
-      <p className="text-xs text-muted-foreground">Total {rows.length} kategori.</p>
+      <p className="text-xs text-muted-foreground">{isEn ? `Total ${rows.length} categories.` : `Total ${rows.length} kategori.`}</p>
 
-      {/* Dialog create/edit */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{editing ? `Edit Kategori — ${editing.name}` : "Kategori Baru"}</DialogTitle>
-            <DialogDescription>Slug dibuat otomatis dari nama dan dapat disesuaikan.</DialogDescription>
+            <DialogTitle>{editing ? `${isEn ? "Edit Category" : "Edit Kategori"} — ${editing.name}` : isEn ? "New Category" : "Kategori Baru"}</DialogTitle>
+            <DialogDescription>
+              {isEn ? "Slug is generated automatically from the name and can be customized." : "Slug dibuat otomatis dari nama dan dapat disesuaikan."}
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="c-name">
-                Nama <span className="text-destructive">*</span>
+                {isEn ? "Name" : "Nama"} <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="c-name"
@@ -262,7 +276,7 @@ export function CategoriesView() {
                   setForm((f) => ({ ...f, name: v, slug: !slugTouched ? slugify(v) : f.slug }));
                   setFieldErrors((er) => ({ ...er, name: "" }));
                 }}
-                placeholder="cth. Alat Musik Tradisional"
+                placeholder={isEn ? "e.g. Traditional Musical Instruments" : "cth. Alat Musik Tradisional"}
                 aria-required="true"
                 aria-invalid={!!fieldErrors.name}
               />
@@ -284,12 +298,12 @@ export function CategoriesView() {
               {fieldErrors.slug && <p className="text-xs font-medium text-destructive">{fieldErrors.slug}</p>}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="c-desc">Deskripsi</Label>
-              <Textarea id="c-desc" value={form.description} onChange={(e) => set("description", e.target.value)} rows={3} placeholder="Jelaskan cakupan kategori…" />
+              <Label htmlFor="c-desc">{isEn ? "Description" : "Deskripsi"}</Label>
+              <Textarea id="c-desc" value={form.description} onChange={(e) => set("description", e.target.value)} rows={3} placeholder={isEn ? "Describe the category scope..." : "Jelaskan cakupan kategori…"} />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="c-icon">Ikon</Label>
+                <Label htmlFor="c-icon">{isEn ? "Icon" : "Ikon"}</Label>
                 <Select value={form.icon} onValueChange={(v) => set("icon", v)}>
                   <SelectTrigger id="c-icon" className="w-full">
                     <span className="flex items-center gap-2">
@@ -302,7 +316,7 @@ export function CategoriesView() {
                       <SelectItem key={o.value} value={o.value}>
                         <span className="flex items-center gap-2">
                           <o.icon className="h-4 w-4 text-[#8C5E3C]" aria-hidden />
-                          {o.label}
+                          {isEn ? o.labelEn : o.label}
                         </span>
                       </SelectItem>
                     ))}
@@ -310,19 +324,19 @@ export function CategoriesView() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="c-sort">Urutan Tampil</Label>
+                <Label htmlFor="c-sort">{isEn ? "Display Order" : "Urutan Tampil"}</Label>
                 <Input id="c-sort" type="number" value={form.sortOrder} onChange={(e) => set("sortOrder", e.target.value)} className="tabular-nums" />
-                <p className="text-xs text-muted-foreground">Angka kecil tampil lebih dulu.</p>
+                <p className="text-xs text-muted-foreground">{isEn ? "Lower numbers appear first." : "Angka kecil tampil lebih dulu."}</p>
               </div>
             </div>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDialogOpen(false)} disabled={saving}>
-              Batal
+              {isEn ? "Cancel" : "Batal"}
             </Button>
             <Button onClick={() => void save()} disabled={saving} className="bg-[#8C5E3C] hover:bg-[#6E472D] text-white font-bold">
               {saving && <span className="mr-1 inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden />}
-              {editing ? "Simpan Perubahan" : "Tambah Kategori"}
+              {editing ? (isEn ? "Save Changes" : "Simpan Perubahan") : isEn ? "Add Category" : "Tambah Kategori"}
             </Button>
           </DialogFooter>
         </DialogContent>

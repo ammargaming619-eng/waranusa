@@ -24,6 +24,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RoleBadge } from "@/components/shared/status-badge";
 import { EmptyState, ErrorState } from "@/components/shared/states";
+import { useTranslation } from "@/lib/i18n-store";
 import { ShieldAlert, UserCog, UserPlus, Users2 } from "lucide-react";
 
 interface FormState {
@@ -37,6 +38,8 @@ interface FormState {
 const EMPTY_CREATE: FormState = { name: "", email: "", password: "", role: "EDITOR", active: true };
 
 export function UsersView() {
+  const language = useTranslation((s) => s.language);
+  const isEn = language === "EN";
   const me = useAuth((s) => s.user);
   const isSuper = me?.role === "SUPER_ADMIN";
 
@@ -71,13 +74,13 @@ export function UsersView() {
 
   const save = async () => {
     const errs: Record<string, string> = {};
-    if (!form.name.trim()) errs.name = "Nama wajib diisi.";
-    if (!form.email.trim() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) errs.email = "Email tidak valid.";
-    if (!editing && form.password.length < 8) errs.password = "Password minimal 8 karakter.";
-    if (editing && form.password && form.password.length < 8) errs.password = "Password baru minimal 8 karakter.";
+    if (!form.name.trim()) errs.name = isEn ? "Name is required." : "Nama wajib diisi.";
+    if (!form.email.trim() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) errs.email = isEn ? "Invalid email address." : "Email tidak valid.";
+    if (!editing && form.password.length < 8) errs.password = isEn ? "Password must be at least 8 characters." : "Password minimal 8 karakter.";
+    if (editing && form.password && form.password.length < 8) errs.password = isEn ? "New password must be at least 8 characters." : "Password baru minimal 8 karakter.";
     setFieldErrors(errs);
     if (Object.keys(errs).length > 0) {
-      toast.error("Periksa kembali formulir pengguna.");
+      toast.error(isEn ? "Please check the user form." : "Periksa kembali formulir pengguna.");
       return;
     }
     setSaving(true);
@@ -90,7 +93,7 @@ export function UsersView() {
           password: form.password || undefined,
         };
         await api.admin.users.update(editing.id, payload);
-        toast.success(`Pengguna “${form.name.trim()}” diperbarui.`);
+        toast.success(isEn ? `User "${form.name.trim()}" updated.` : `Pengguna “${form.name.trim()}” diperbarui.`);
       } else {
         const payload: UserInput = {
           name: form.name.trim(),
@@ -100,7 +103,7 @@ export function UsersView() {
           active: true,
         };
         await api.admin.users.create(payload);
-        toast.success(`Pengguna “${payload.name}” ditambahkan.`);
+        toast.success(isEn ? `User "${payload.name}" added.` : `Pengguna “${payload.name}” ditambahkan.`);
       }
       setDialogOpen(false);
       await listQ.refetch();
@@ -109,7 +112,7 @@ export function UsersView() {
         if (e.fields) setFieldErrors(e.fields);
         toast.error(e.message);
       } else {
-        toast.error("Terjadi kesalahan tak terduga.");
+        toast.error(isEn ? "An unexpected error occurred." : "Terjadi kesalahan tak terduga.");
       }
     } finally {
       setSaving(false);
@@ -120,8 +123,12 @@ export function UsersView() {
     return (
       <EmptyState
         icon={ShieldAlert}
-        title="Hanya Super Admin"
-        message="Halaman pengelolaan pengguna hanya dapat diakses oleh peran Super Admin. Hubungi admin utama jika Anda membutuhkan akses."
+        title={isEn ? "Super Admin Only" : "Hanya Super Admin"}
+        message={
+          isEn
+            ? "User management is restricted to Super Admin accounts. Contact the main administrator if you need access."
+            : "Halaman pengelolaan pengguna hanya dapat diakses oleh peran Super Admin. Hubungi admin utama jika Anda membutuhkan akses."
+        }
         className="mx-auto mt-10 max-w-xl"
       />
     );
@@ -131,11 +138,13 @@ export function UsersView() {
     <div className="mx-auto max-w-6xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold tracking-tight text-brand-ink sm:text-2xl">Pengguna</h1>
-          <p className="text-sm text-muted-foreground">Kelola akun tim redaksi — peran menentukan hak akses CMS.</p>
+          <h1 className="text-xl font-extrabold tracking-tight text-brand-ink sm:text-2xl">{isEn ? "Users" : "Pengguna"}</h1>
+          <p className="text-sm text-muted-foreground">
+            {isEn ? "Manage editorial team accounts — roles determine CMS permissions." : "Kelola akun tim redaksi — peran menentukan hak akses CMS."}
+          </p>
         </div>
         <Button onClick={openCreate} className="bg-[#8C5E3C] hover:bg-[#6E472D] text-white font-bold cursor-pointer">
-          <UserPlus className="h-4 w-4 mr-1.5" /> Pengguna
+          <UserPlus className="h-4 w-4 mr-1.5" /> {isEn ? "Add User" : "Pengguna"}
         </Button>
       </div>
 
@@ -149,18 +158,18 @@ export function UsersView() {
             ))}
           </div>
         ) : rows.length === 0 ? (
-          <EmptyState icon={Users2} title="Belum ada pengguna" className="border-0 bg-transparent" />
+          <EmptyState icon={Users2} title={isEn ? "No users yet" : "Belum ada pengguna"} className="border-0 bg-transparent" />
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Nama</TableHead>
+                <TableHead>{isEn ? "Name" : "Nama"}</TableHead>
                 <TableHead className="hidden sm:table-cell">Email</TableHead>
-                <TableHead>Peran</TableHead>
+                <TableHead>{isEn ? "Role" : "Peran"}</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="hidden md:table-cell">Sejak</TableHead>
+                <TableHead className="hidden md:table-cell">{isEn ? "Joined" : "Sejak"}</TableHead>
                 <TableHead className="w-20 text-right">
-                  <span className="sr-only">Aksi</span>
+                  <span className="sr-only">{isEn ? "Actions" : "Aksi"}</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -174,7 +183,7 @@ export function UsersView() {
                       </span>
                       <span className="truncate">
                         {u.name}
-                        {u.id === me?.id && <span className="ml-1.5 text-[10px] font-bold text-[#8C5E3C]">(Anda)</span>}
+                        {u.id === me?.id && <span className="ml-1.5 text-[10px] font-bold text-[#8C5E3C]">{isEn ? "(You)" : "(Anda)"}</span>}
                       </span>
                     </span>
                   </TableCell>
@@ -184,12 +193,12 @@ export function UsersView() {
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline" className={u.active ? "border-brand-tropic/40 bg-brand-tropic/10 font-semibold text-brand-tropic" : "border-stone-300 bg-stone-100 font-semibold text-stone-500"}>
-                      {u.active ? "Aktif" : "Nonaktif"}
+                      {u.active ? (isEn ? "Active" : "Aktif") : isEn ? "Inactive" : "Nonaktif"}
                     </Badge>
                   </TableCell>
                   <TableCell className="hidden whitespace-nowrap text-sm text-muted-foreground md:table-cell">{fmtDateID(u.createdAt)}</TableCell>
                   <TableCell className="text-right">
-                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(u)} aria-label={`Edit pengguna ${u.name}`}>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(u)} aria-label={isEn ? `Edit user ${u.name}` : `Edit pengguna ${u.name}`}>
                       <UserCog className="h-4 w-4" />
                     </Button>
                   </TableCell>
@@ -199,23 +208,28 @@ export function UsersView() {
           </Table>
         )}
       </Card>
-      <p className="text-xs text-muted-foreground">Total {rows.length} pengguna.</p>
+      <p className="text-xs text-muted-foreground">{isEn ? `Total ${rows.length} users.` : `Total ${rows.length} pengguna.`}</p>
 
-      {/* Dialog create/edit */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{editing ? `Edit Pengguna — ${editing.name}` : "Pengguna Baru"}</DialogTitle>
+            <DialogTitle>{editing ? `${isEn ? "Edit User" : "Edit Pengguna"} — ${editing.name}` : isEn ? "New User" : "Pengguna Baru"}</DialogTitle>
             <DialogDescription>
-              {editing ? "Perbarui data, peran, atau reset password pengguna." : "Buat akun untuk anggota tim redaksi WaraNusa."}
+              {editing
+                ? isEn
+                  ? "Update user details, role, or reset password."
+                  : "Perbarui data, peran, atau reset password pengguna."
+                : isEn
+                  ? "Create an account for a WaraNusa editorial team member."
+                  : "Buat akun untuk anggota tim redaksi WaraNusa."}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="u-name">
-                Nama <span className="text-destructive">*</span>
+                {isEn ? "Name" : "Nama"} <span className="text-destructive">*</span>
               </Label>
-              <Input id="u-name" value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="cth. Rani Pustaka" aria-required="true" aria-invalid={!!fieldErrors.name} />
+              <Input id="u-name" value={form.name} onChange={(e) => set("name", e.target.value)} placeholder={isEn ? "e.g. Rani Pustaka" : "cth. Rani Pustaka"} aria-required="true" aria-invalid={!!fieldErrors.name} />
               {fieldErrors.name && <p className="text-xs font-medium text-destructive">{fieldErrors.name}</p>}
             </div>
             {!editing && (
@@ -223,12 +237,12 @@ export function UsersView() {
                 <Label htmlFor="u-email">
                   Email <span className="text-destructive">*</span>
                 </Label>
-                <Input id="u-email" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="nama@waranusa.id" aria-required="true" aria-invalid={!!fieldErrors.email} />
+                <Input id="u-email" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} placeholder={isEn ? "name@waranusa.id" : "nama@waranusa.id"} aria-required="true" aria-invalid={!!fieldErrors.email} />
                 {fieldErrors.email && <p className="text-xs font-medium text-destructive">{fieldErrors.email}</p>}
               </div>
             )}
             <div className="space-y-1.5">
-              <Label htmlFor="u-role">Peran</Label>
+              <Label htmlFor="u-role">{isEn ? "Role" : "Peran"}</Label>
               <Select value={form.role} onValueChange={(v) => set("role", v)}>
                 <SelectTrigger id="u-role" className="w-full">
                   <SelectValue />
@@ -236,17 +250,19 @@ export function UsersView() {
                 <SelectContent>
                   {ROLES.map((r) => (
                     <SelectItem key={r} value={r}>
-                      {labelRole(r)}
+                      {labelRole(r, language)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">Super Admin: akses penuh · Editor: kelola konten · Reviewer: moderasi.</p>
+              <p className="text-xs text-muted-foreground">
+                {isEn ? "Super Admin: full access · Editor: manage content · Reviewer: moderation." : "Super Admin: akses penuh · Editor: kelola konten · Reviewer: moderasi."}
+              </p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="u-password">
                 {editing ? (
-                  "Password Baru (opsional)"
+                  isEn ? "New Password (optional)" : "Password Baru (opsional)"
                 ) : (
                   <>
                     Password <span className="text-destructive">*</span>
@@ -258,20 +274,20 @@ export function UsersView() {
                 type="password"
                 value={form.password}
                 onChange={(e) => set("password", e.target.value)}
-                placeholder={editing ? "Kosongkan jika tidak diubah" : "Minimal 8 karakter"}
+                placeholder={editing ? (isEn ? "Leave blank to keep unchanged" : "Kosongkan jika tidak diubah") : isEn ? "Minimum 8 characters" : "Minimal 8 karakter"}
                 autoComplete="new-password"
                 aria-invalid={!!fieldErrors.password}
               />
-              {editing && <p className="text-xs text-muted-foreground">Isi untuk mereset password pengguna ini.</p>}
+              {editing && <p className="text-xs text-muted-foreground">{isEn ? "Fill in to reset this user's password." : "Isi untuk mereset password pengguna ini."}</p>}
               {fieldErrors.password && <p className="text-xs font-medium text-destructive">{fieldErrors.password}</p>}
             </div>
             {editing && (
               <div className="flex items-center justify-between rounded-xl border border-border bg-secondary/50 px-4 py-3">
                 <div className="pr-4">
                   <Label htmlFor="u-active" className="text-sm font-semibold">
-                    Akun aktif
+                    {isEn ? "Active account" : "Akun aktif"}
                   </Label>
-                  <p className="text-xs text-muted-foreground">Akun nonaktif tidak dapat masuk ke CMS.</p>
+                  <p className="text-xs text-muted-foreground">{isEn ? "Inactive accounts cannot sign in to the CMS." : "Akun nonaktif tidak dapat masuk ke CMS."}</p>
                 </div>
                 <Switch id="u-active" checked={form.active} onCheckedChange={(v) => set("active", v)} />
               </div>
@@ -279,11 +295,11 @@ export function UsersView() {
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDialogOpen(false)} disabled={saving}>
-              Batal
+              {isEn ? "Cancel" : "Batal"}
             </Button>
             <Button onClick={() => void save()} disabled={saving} className="bg-[#8C5E3C] hover:bg-[#6E472D] text-white font-bold">
               {saving && <span className="mr-1 inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden />}
-              {editing ? "Simpan Perubahan" : "Tambah Pengguna"}
+              {editing ? (isEn ? "Save Changes" : "Simpan Perubahan") : isEn ? "Add User" : "Tambah Pengguna"}
             </Button>
           </DialogFooter>
         </DialogContent>

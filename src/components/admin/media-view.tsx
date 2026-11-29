@@ -37,6 +37,7 @@ import {
 import dynamic from "next/dynamic";
 import { cn } from "@/lib/utils";
 import { normalizeSketchfabEmbed } from "@/lib/media-embed";
+import { useTranslation } from "@/lib/i18n-store";
 
 const ModelViewer = dynamic(() => import("@/components/three/model-viewer"), {
   ssr: false,
@@ -69,6 +70,8 @@ interface MetaForm {
 }
 
 export function MediaView({ route }: { route: Route }) {
+  const language = useTranslation((s) => s.language);
+  const isEn = language === "EN";
   const user = useAuth((s) => s.user);
   const canManage = !!user && (user.role === "SUPER_ADMIN" || user.role === "EDITOR");
 
@@ -155,7 +158,7 @@ export function MediaView({ route }: { route: Route }) {
     const errs: Record<string, string> = {};
     const norm = normalizeSketchfabEmbed(embedForm.url);
     if (!norm.ok) errs.url = norm.error;
-    if (!embedForm.name.trim()) errs.name = "Nama media wajib diisi.";
+    if (!embedForm.name.trim()) errs.name = isEn ? "Media name is required." : "Nama media wajib diisi.";
     setEmbedErrors(errs);
     if (Object.keys(errs).length > 0) return;
 
@@ -168,7 +171,7 @@ export function MediaView({ route }: { route: Route }) {
         license: embedForm.license.trim() || undefined,
         description: embedForm.description.trim() || undefined,
       });
-      toast.success(`Model embed "${data.name}" terdaftar.`);
+      toast.success(isEn ? `Embedded model "${data.name}" registered.` : `Model embed "${data.name}" terdaftar.`);
       setEmbedOpen(false);
       await listQ.refetch();
     } catch (e) {
@@ -176,7 +179,7 @@ export function MediaView({ route }: { route: Route }) {
         if (e.fields) setEmbedErrors(e.fields);
         toast.error(e.message);
       } else {
-        toast.error("Gagal mendaftarkan model embed.");
+        toast.error(isEn ? "Failed to register embedded model." : "Gagal mendaftarkan model embed.");
       }
     } finally {
       setEmbedSaving(false);
@@ -211,7 +214,7 @@ export function MediaView({ route }: { route: Route }) {
         setMeta({ name: data.name, description: data.description ?? "", license: data.license ?? "", attribution: data.attribution ?? "" });
       })
       .catch((e) => {
-        if (!cancelled) toast.error(e instanceof ApiError ? e.message : "Gagal memuat detail media.");
+        if (!cancelled) toast.error(e instanceof ApiError ? e.message : isEn ? "Failed to load media details." : "Gagal memuat detail media.");
       })
       .finally(() => {
         if (!cancelled) setDetailLoading(false);
@@ -224,7 +227,7 @@ export function MediaView({ route }: { route: Route }) {
   const saveMeta = async () => {
     if (!detail) return;
     if (!meta.name.trim()) {
-      setMetaErrors({ name: "Nama media wajib diisi." });
+      setMetaErrors({ name: isEn ? "Media name is required." : "Nama media wajib diisi." });
       return;
     }
     setMetaErrors({});
@@ -237,14 +240,14 @@ export function MediaView({ route }: { route: Route }) {
         attribution: meta.attribution.trim() || undefined,
       });
       setDetail(data);
-      toast.success("Metadata media disimpan.");
+      toast.success(isEn ? "Media metadata saved." : "Metadata media disimpan.");
       await listQ.refetch();
     } catch (e) {
       if (e instanceof ApiError) {
         if (e.fields) setMetaErrors(e.fields);
         toast.error(e.message);
       } else {
-        toast.error("Gagal menyimpan metadata.");
+        toast.error(isEn ? "Failed to save metadata." : "Gagal menyimpan metadata.");
       }
     } finally {
       setSavingMeta(false);
@@ -258,10 +261,18 @@ export function MediaView({ route }: { route: Route }) {
       const next = detail.status === "ACTIVE" ? "ARCHIVED" : "ACTIVE";
       const { data } = await api.admin.media.update(detail.id, { status: next });
       setDetail(data);
-      toast.success(next === "ARCHIVED" ? `“${data.name}” diarsipkan.` : `“${data.name}” diaktifkan kembali.`);
+      toast.success(
+        next === "ARCHIVED"
+          ? isEn
+            ? `"${data.name}" archived.`
+            : `“${data.name}” diarsipkan.`
+          : isEn
+            ? `"${data.name}" reactivated.`
+            : `“${data.name}” diaktifkan kembali.`
+      );
       await listQ.refetch();
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : "Gagal mengubah status media.");
+      toast.error(e instanceof ApiError ? e.message : isEn ? "Failed to update media status." : "Gagal mengubah status media.");
     } finally {
       setBusyStatus(false);
     }
@@ -272,12 +283,12 @@ export function MediaView({ route }: { route: Route }) {
     setBusyDelete(true);
     try {
       await api.admin.media.delete(detail.id);
-      toast.success(`Media “${detail.name}” dihapus.`);
+      toast.success(isEn ? `Media "${detail.name}" deleted.` : `Media “${detail.name}” dihapus.`);
       setDetailId(null);
       setDetail(null);
       await listQ.refetch();
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : "Gagal menghapus media.");
+      toast.error(e instanceof ApiError ? e.message : isEn ? "Failed to delete media." : "Gagal menghapus media.");
     } finally {
       setBusyDelete(false);
     }
@@ -297,7 +308,9 @@ export function MediaView({ route }: { route: Route }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold tracking-tight text-brand-ink sm:text-2xl">Media Manager</h1>
-          <p className="text-sm text-muted-foreground">Pustaka gambar, audio, model 3D, dan tekstur koleksi budaya.</p>
+          <p className="text-sm text-muted-foreground">
+            {isEn ? "Library of images, audio, 3D models, and textures for cultural collections." : "Pustaka gambar, audio, model 3D, dan tekstur koleksi budaya."}
+          </p>
         </div>
         {canManage && (
           <div className="flex flex-wrap gap-2">
@@ -305,46 +318,44 @@ export function MediaView({ route }: { route: Route }) {
               <Link2 className="h-4 w-4" /> Embed Sketchfab
             </Button>
             <Button onClick={() => openUploadDialog()}>
-              <Upload className="h-4 w-4" /> Unggah Media
+              <Upload className="h-4 w-4" /> {isEn ? "Upload Media" : "Unggah Media"}
             </Button>
           </div>
         )}
       </div>
 
-      {/* Toolbar filter */}
       <Card className="p-3">
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_180px_180px]">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari nama media…" className="pl-9" aria-label="Cari media" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={isEn ? "Search media name..." : "Cari nama media…"} className="pl-9" aria-label={isEn ? "Search media" : "Cari media"} />
           </div>
           <Select value={type || "ALL"} onValueChange={(v) => applyFilter({ type: v === "ALL" ? undefined : v, page: undefined })}>
-            <SelectTrigger aria-label="Filter tipe media" className="w-full">
-              <SelectValue placeholder="Semua tipe" />
+            <SelectTrigger aria-label={isEn ? "Filter media type" : "Filter tipe media"} className="w-full">
+              <SelectValue placeholder={isEn ? "All types" : "Semua tipe"} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">Semua Tipe</SelectItem>
+              <SelectItem value="ALL">{isEn ? "All Types" : "Semua Tipe"}</SelectItem>
               {MEDIA_TYPES.map((t) => (
                 <SelectItem key={t} value={t}>
-                  {labelMediaType(t)}
+                  {labelMediaType(t, language)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); applyFilter({ page: undefined }); }}>
-            <SelectTrigger aria-label="Filter status media" className="w-full">
+            <SelectTrigger aria-label={isEn ? "Filter media status" : "Filter status media"} className="w-full">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">Semua Status</SelectItem>
-              <SelectItem value="ACTIVE">Aktif</SelectItem>
-              <SelectItem value="ARCHIVED">Arsip</SelectItem>
+              <SelectItem value="ALL">{isEn ? "All Statuses" : "Semua Status"}</SelectItem>
+              <SelectItem value="ACTIVE">{isEn ? "Active" : "Aktif"}</SelectItem>
+              <SelectItem value="ARCHIVED">{isEn ? "Archived" : "Arsip"}</SelectItem>
             </SelectContent>
           </Select>
         </div>
       </Card>
 
-      {/* Area grid — menerima drag-drop berkas */}
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -372,11 +383,15 @@ export function MediaView({ route }: { route: Route }) {
         ) : assets.length === 0 ? (
           <EmptyState
             icon={Images}
-            title={q || type ? "Tidak ada media cocok" : "Belum ada media"}
+            title={q || type ? (isEn ? "No matching media" : "Tidak ada media cocok") : isEn ? "No media yet" : "Belum ada media"}
             message={
               canManage
-                ? "Tarik & lepas berkas ke area ini, atau tekan tombol Unggah Media."
-                : "Belum ada aset media yang cocok dengan filter."
+                ? isEn
+                  ? "Drag & drop files into this area, or click Upload Media."
+                  : "Tarik & lepas berkas ke area ini, atau tekan tombol Unggah Media."
+                : isEn
+                  ? "No media assets match the selected filter."
+                  : "Belum ada aset media yang cocok dengan filter."
             }
             className="border-2 border-dashed"
           />
@@ -388,7 +403,7 @@ export function MediaView({ route }: { route: Route }) {
                 type="button"
                 onClick={() => setDetailId(a.id)}
                 className="group overflow-hidden rounded-xl border border-border bg-card text-left transition-all hover:-translate-y-0.5 hover:border-[#8C5E3C]/60 hover:shadow-md"
-                aria-label={`Buka detail media ${a.name}`}
+                aria-label={isEn ? `Open media details for ${a.name}` : `Buka detail media ${a.name}`}
               >
                 <div className="relative aspect-square w-full overflow-hidden bg-secondary">
                   <MediaPreview asset={a} />
@@ -399,7 +414,7 @@ export function MediaView({ route }: { route: Route }) {
                   )}
                   {a.status === "ARCHIVED" && (
                     <span className="absolute right-1.5 top-1.5">
-                      <Badge className="bg-stone-600 text-[9px] text-white">ARSIP</Badge>
+                      <Badge className="bg-stone-600 text-[9px] text-white">{isEn ? "ARCHIVED" : "ARSIP"}</Badge>
                     </span>
                   )}
                 </div>
@@ -408,7 +423,7 @@ export function MediaView({ route }: { route: Route }) {
                     {a.name}
                   </p>
                   <p className="text-[10px] text-muted-foreground">
-                    {labelMediaType(a.type)} · {humanSize(a.size)} · {fmtDateID(a.createdAt)}
+                    {labelMediaType(a.type, language)} · {humanSize(a.size)} · {fmtDateID(a.createdAt)}
                   </p>
                 </div>
               </button>
@@ -419,78 +434,79 @@ export function MediaView({ route }: { route: Route }) {
         {metaInfo && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">
-              Total <span className="font-bold text-brand-ink">{metaInfo.total}</span> aset
+              Total <span className="font-bold text-brand-ink">{metaInfo.total}</span> {isEn ? "assets" : "aset"}
             </p>
             <MiniPager page={metaInfo.page} totalPages={metaInfo.totalPages} onPage={(p) => applyFilter({ page: String(p) })} />
           </div>
         )}
       </div>
 
-      {/* Dialog unggah */}
       <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
         <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Unggah Media Baru</DialogTitle>
+            <DialogTitle>{isEn ? "Upload New Media" : "Unggah Media Baru"}</DialogTitle>
             <DialogDescription>
-              Tipe dideteksi otomatis dari berkas, atau paksa tipe tertentu. Batas ukuran: Gambar 5 MB · Audio 15 MB · Model 3D 30 MB.
+              {isEn
+                ? "Type is auto-detected from file, or force a specific type. Limits: Image 5 MB · Audio 15 MB · 3D Model 30 MB."
+                : "Tipe dideteksi otomatis dari berkas, atau paksa tipe tertentu. Batas ukuran: Gambar 5 MB · Audio 15 MB · Model 3D 30 MB."}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="up-type">Tipe Media</Label>
+                <Label htmlFor="up-type">{isEn ? "Media Type" : "Tipe Media"}</Label>
                 <Select value={upType} onValueChange={setUpType}>
                   <SelectTrigger id="up-type" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="AUTO">Deteksi otomatis</SelectItem>
+                    <SelectItem value="AUTO">{isEn ? "Auto-detect" : "Deteksi otomatis"}</SelectItem>
                     {MEDIA_TYPES.map((t) => (
                       <SelectItem key={t} value={t}>
-                        {labelMediaType(t)}
+                        {labelMediaType(t, language)}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="up-name">Nama Media</Label>
+                <Label htmlFor="up-name">{isEn ? "Media Name" : "Nama Media"}</Label>
                 <Input
                   id="up-name"
                   value={upMeta.name}
                   onChange={(e) => setUpMeta((m) => ({ ...m, name: e.target.value }))}
-                  placeholder="Kosongkan = nama berkas"
+                  placeholder={isEn ? "Leave blank to use filename" : "Kosongkan = nama berkas"}
                 />
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="up-license">Lisensi</Label>
+                <Label htmlFor="up-license">{isEn ? "License" : "Lisensi"}</Label>
                 <Input
                   id="up-license"
                   value={upMeta.license}
                   onChange={(e) => setUpMeta((m) => ({ ...m, license: e.target.value }))}
-                  placeholder="cth. CC BY-SA 4.0"
+                  placeholder={isEn ? "e.g. CC BY-SA 4.0" : "cth. CC BY-SA 4.0"}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="up-attr">Atribusi</Label>
+                <Label htmlFor="up-attr">{isEn ? "Attribution" : "Atribusi"}</Label>
                 <Input
                   id="up-attr"
                   value={upMeta.attribution}
                   onChange={(e) => setUpMeta((m) => ({ ...m, attribution: e.target.value }))}
-                  placeholder="cth. Museum Nasional"
+                  placeholder={isEn ? "e.g. National Museum" : "cth. Museum Nasional"}
                 />
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="up-desc">Deskripsi</Label>
+              <Label htmlFor="up-desc">{isEn ? "Description" : "Deskripsi"}</Label>
               <Textarea
                 id="up-desc"
                 value={upMeta.description}
                 onChange={(e) => setUpMeta((m) => ({ ...m, description: e.target.value }))}
                 rows={2}
-                placeholder="Keterangan singkat aset media…"
+                placeholder={isEn ? "Brief description of the media asset..." : "Keterangan singkat aset media…"}
               />
             </div>
           </div>
@@ -509,19 +525,19 @@ export function MediaView({ route }: { route: Route }) {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog embed Sketchfab */}
       <Dialog open={embedOpen} onOpenChange={setEmbedOpen}>
         <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Daftarkan Model Embed Sketchfab</DialogTitle>
+            <DialogTitle>{isEn ? "Register Sketchfab Embedded Model" : "Daftarkan Model Embed Sketchfab"}</DialogTitle>
             <DialogDescription>
-              Tempel URL halaman atau embed model dari sketchfab.com. Model tetap milik pembuatnya —
-              wajib sertakan atribusi. Contoh: https://sketchfab.com/3d-models/joglo-house-4816e9b9…
+              {isEn
+                ? "Paste a model page or embed URL from sketchfab.com. Models remain owned by their creators — attribution is required. Example: https://sketchfab.com/3d-models/joglo-house-4816e9b9…"
+                : "Tempel URL halaman atau embed model dari sketchfab.com. Model tetap milik pembuatnya — wajib sertakan atribusi. Contoh: https://sketchfab.com/3d-models/joglo-house-4816e9b9…"}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="emb-url">URL Model Sketchfab *</Label>
+              <Label htmlFor="emb-url">{isEn ? "Sketchfab Model URL *" : "URL Model Sketchfab *"}</Label>
               <Input
                 id="emb-url"
                 value={embedForm.url}
@@ -533,67 +549,65 @@ export function MediaView({ route }: { route: Route }) {
               {embedErrors.url && <p className="text-xs font-medium text-destructive">{embedErrors.url}</p>}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="emb-name">Nama Media *</Label>
+              <Label htmlFor="emb-name">{isEn ? "Media Name *" : "Nama Media *"}</Label>
               <Input
                 id="emb-name"
                 value={embedForm.name}
                 onChange={(e) => setEmbedForm((f) => ({ ...f, name: e.target.value }))}
-                placeholder="cth. Joglo House — Sketchfab"
+                placeholder={isEn ? "e.g. Joglo House — Sketchfab" : "cth. Joglo House — Sketchfab"}
                 aria-invalid={!!embedErrors.name}
               />
               {embedErrors.name && <p className="text-xs font-medium text-destructive">{embedErrors.name}</p>}
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="emb-attr">Atribusi</Label>
+                <Label htmlFor="emb-attr">{isEn ? "Attribution" : "Atribusi"}</Label>
                 <Input
                   id="emb-attr"
                   value={embedForm.attribution}
                   onChange={(e) => setEmbedForm((f) => ({ ...f, attribution: e.target.value }))}
-                  placeholder="cth. Joglo House oleh ilhamsbi di Sketchfab"
+                  placeholder={isEn ? "e.g. Joglo House by ilhamsbi on Sketchfab" : "cth. Joglo House oleh ilhamsbi di Sketchfab"}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="emb-lic">Lisensi</Label>
+                <Label htmlFor="emb-lic">{isEn ? "License" : "Lisensi"}</Label>
                 <Input
                   id="emb-lic"
                   value={embedForm.license}
                   onChange={(e) => setEmbedForm((f) => ({ ...f, license: e.target.value }))}
-                  placeholder="Kosongkan bila merujuk halaman model"
+                  placeholder={isEn ? "Leave blank to refer to model page" : "Kosongkan bila merujuk halaman model"}
                 />
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="emb-desc">Deskripsi</Label>
+              <Label htmlFor="emb-desc">{isEn ? "Description" : "Deskripsi"}</Label>
               <Textarea
                 id="emb-desc"
                 value={embedForm.description}
                 onChange={(e) => setEmbedForm((f) => ({ ...f, description: e.target.value }))}
                 rows={2}
-                placeholder="Keterangan singkat model…"
+                placeholder={isEn ? "Brief model notes..." : "Keterangan singkat model…"}
               />
             </div>
           </div>
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setEmbedOpen(false)} disabled={embedSaving}>
-              Batal
+              {isEn ? "Cancel" : "Batal"}
             </Button>
             <Button onClick={() => void submitEmbed()} disabled={embedSaving}>
-              {embedSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />} Daftarkan
+              {embedSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />} {isEn ? "Register" : "Daftarkan"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Dialog detail */}
       <Dialog open={!!detailId} onOpenChange={(v) => !v && setDetailId(null)}>
         <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-2xl">
           {detailLoading || !detail ? (
             <div className="space-y-3 py-4">
-              {/* Judul sr-only:DialogContent wajib punya DialogTitle sejak awal (a11y) */}
               <DialogHeader className="sr-only">
-                <DialogTitle>Detail media</DialogTitle>
-                <DialogDescription>Memuat detail aset media.</DialogDescription>
+                <DialogTitle>{isEn ? "Media Details" : "Detail media"}</DialogTitle>
+                <DialogDescription>{isEn ? "Loading media asset details." : "Memuat detail aset media."}</DialogDescription>
               </DialogHeader>
               <Skeleton className="h-64 w-full rounded-xl" />
               <Skeleton className="h-8 w-2/3 rounded-lg" />
@@ -604,19 +618,18 @@ export function MediaView({ route }: { route: Route }) {
               <DialogHeader>
                 <DialogTitle className="pr-6">{detail.name}</DialogTitle>
                 <DialogDescription>
-                  Diunggah {fmtDateID(detail.createdAt, true)}
-                  {detail.uploader ? ` oleh ${detail.uploader.name}` : ""}
+                  {isEn ? "Uploaded" : "Diunggah"} {fmtDateID(detail.createdAt, true)}
+                  {detail.uploader ? (isEn ? ` by ${detail.uploader.name}` : ` oleh ${detail.uploader.name}`) : ""}
                 </DialogDescription>
               </DialogHeader>
 
-              {/* Pratinjau besar */}
               <div className="overflow-hidden rounded-xl border border-border bg-secondary">
                 {detail.type === "IMAGE" || detail.type === "TEXTURE" || detail.type === "THUMBNAIL" ? (
                   <img src={detail.url} alt={detail.name} className="mx-auto max-h-72 w-auto object-contain" />
                 ) : detail.type === "AUDIO" ? (
                   <div className="flex flex-col items-center gap-3 p-6">
                     <MediaPreview asset={detail} className="h-20 w-20 rounded-2xl" />
-                    <audio controls src={detail.url} className="w-full max-w-sm" aria-label={`Pemutar audio ${detail.name}`} />
+                    <audio controls src={detail.url} className="w-full max-w-sm" aria-label={`${isEn ? "Audio player" : "Pemutar audio"} ${detail.name}`} />
                   </div>
                 ) : detail.type === "MODEL_3D" ? (
                   <ModelViewer item={fakeItemForAsset(detail)} height={300} />
@@ -626,13 +639,12 @@ export function MediaView({ route }: { route: Route }) {
               </div>
 
               <div className="grid gap-5 sm:grid-cols-2">
-                {/* Metadata (edit) */}
                 <div className="space-y-3">
                   <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
                     <Pencil className="h-3.5 w-3.5" aria-hidden /> Metadata
                   </p>
                   <div className="space-y-1.5">
-                    <Label htmlFor="m-name">Nama</Label>
+                    <Label htmlFor="m-name">{isEn ? "Name" : "Nama"}</Label>
                     <Input
                       id="m-name"
                       value={meta.name}
@@ -642,31 +654,30 @@ export function MediaView({ route }: { route: Route }) {
                     {metaErrors.name && <p className="text-xs font-medium text-destructive">{metaErrors.name}</p>}
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="m-desc">Deskripsi</Label>
+                    <Label htmlFor="m-desc">{isEn ? "Description" : "Deskripsi"}</Label>
                     <Textarea id="m-desc" value={meta.description} onChange={(e) => setMeta((m) => ({ ...m, description: e.target.value }))} rows={3} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="m-lic">Lisensi</Label>
-                    <Input id="m-lic" value={meta.license} onChange={(e) => setMeta((m) => ({ ...m, license: e.target.value }))} placeholder="cth. CC BY-SA 4.0" />
+                    <Label htmlFor="m-lic">{isEn ? "License" : "Lisensi"}</Label>
+                    <Input id="m-lic" value={meta.license} onChange={(e) => setMeta((m) => ({ ...m, license: e.target.value }))} placeholder={isEn ? "e.g. CC BY-SA 4.0" : "cth. CC BY-SA 4.0"} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="m-attr">Atribusi</Label>
-                    <Input id="m-attr" value={meta.attribution} onChange={(e) => setMeta((m) => ({ ...m, attribution: e.target.value }))} placeholder="cth. Museum Nasional" />
+                    <Label htmlFor="m-attr">{isEn ? "Attribution" : "Atribusi"}</Label>
+                    <Input id="m-attr" value={meta.attribution} onChange={(e) => setMeta((m) => ({ ...m, attribution: e.target.value }))} placeholder={isEn ? "e.g. National Museum" : "cth. Museum Nasional"} />
                   </div>
                   <Button size="sm" onClick={() => void saveMeta()} disabled={savingMeta}>
-                    {savingMeta ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Simpan Metadata
+                    {savingMeta ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {isEn ? "Save Metadata" : "Simpan Metadata"}
                   </Button>
                 </div>
 
-                {/* Info berkas + relasi */}
                 <div className="space-y-3">
                   <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                    <FileArchive className="h-3.5 w-3.5" aria-hidden /> Info Berkas
+                    <FileArchive className="h-3.5 w-3.5" aria-hidden /> {isEn ? "File Info" : "Info Berkas"}
                   </p>
                   <dl className="space-y-1.5 rounded-xl border border-border bg-secondary/40 p-3 text-xs">
                     <div className="flex justify-between gap-2">
-                      <dt className="text-muted-foreground">Tipe</dt>
-                      <dd className="font-semibold">{labelMediaType(detail.type)}</dd>
+                      <dt className="text-muted-foreground">{isEn ? "Type" : "Tipe"}</dt>
+                      <dd className="font-semibold">{labelMediaType(detail.type, language)}</dd>
                     </div>
                     <div className="flex justify-between gap-2">
                       <dt className="text-muted-foreground">Format</dt>
@@ -679,26 +690,26 @@ export function MediaView({ route }: { route: Route }) {
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt className="text-muted-foreground">Ukuran</dt>
+                      <dt className="text-muted-foreground">{isEn ? "Size" : "Ukuran"}</dt>
                       <dd className="font-semibold">{humanSize(detail.size)}</dd>
                     </div>
                     <div className="flex justify-between gap-2">
                       <dt className="text-muted-foreground">Status</dt>
                       <dd>
                         <Badge variant="outline" className={detail.status === "ACTIVE" ? "border-brand-tropic/40 bg-brand-tropic/10 text-brand-tropic" : ""}>
-                          {detail.status === "ACTIVE" ? "Aktif" : "Arsip"}
+                          {detail.status === "ACTIVE" ? (isEn ? "Active" : "Aktif") : isEn ? "Archived" : "Arsip"}
                         </Badge>
                       </dd>
                     </div>
                     <div className="flex flex-col gap-0.5">
-                      <dt className="text-muted-foreground">Lokasi simpan</dt>
+                      <dt className="text-muted-foreground">{isEn ? "Storage Path" : "Lokasi simpan"}</dt>
                       <dd className="break-all font-mono text-[10px]">
-                        {detail.storagePath ?? "— (embed eksternal, tanpa berkas lokal)"}
+                        {detail.storagePath ?? (isEn ? "— (external embed, no local file)" : "— (embed eksternal, tanpa berkas lokal)")}
                       </dd>
                     </div>
                     {detail.embedUrl && (
                       <div className="flex flex-col gap-0.5">
-                        <dt className="text-muted-foreground">URL Embed</dt>
+                        <dt className="text-muted-foreground">Embed URL</dt>
                         <dd className="break-all font-mono text-[10px]">
                           <a href={detail.embedUrl} target="_blank" rel="noopener noreferrer" className="text-[#8C5E3C] hover:text-[#6E472D] hover:underline">
                             {detail.embedUrl}
@@ -709,7 +720,7 @@ export function MediaView({ route }: { route: Route }) {
                   </dl>
 
                   <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                    <Users2 className="h-3.5 w-3.5" aria-hidden /> Relasi Penggunaan ({detail.usedBy?.length ?? 0})
+                    <Users2 className="h-3.5 w-3.5" aria-hidden /> {isEn ? "Usage Relations" : "Relasi Penggunaan"} ({detail.usedBy?.length ?? 0})
                   </p>
                   {detail.usedBy && detail.usedBy.length > 0 ? (
                     <ul className="space-y-1.5 rounded-xl border border-border bg-secondary/40 p-3">
@@ -719,14 +730,28 @@ export function MediaView({ route }: { route: Route }) {
                             {u.itemTitle}
                           </span>
                           <Badge variant="outline" className="shrink-0 text-[10px]">
-                            {u.role === "cover" ? "Sampul" : u.role === "model" ? "Model 3D" : u.role === "audio" ? "Audio" : u.role === "gallery" ? "Galeri" : u.role}
+                            {u.role === "cover"
+                              ? isEn
+                                ? "Cover"
+                                : "Sampul"
+                              : u.role === "model"
+                                ? isEn
+                                  ? "3D Model"
+                                  : "Model 3D"
+                                : u.role === "audio"
+                                  ? "Audio"
+                                  : u.role === "gallery"
+                                    ? isEn
+                                      ? "Gallery"
+                                      : "Galeri"
+                                    : u.role}
                           </Badge>
                         </li>
                       ))}
                     </ul>
                   ) : (
                     <p className="rounded-xl border border-dashed border-border bg-secondary/40 px-3 py-2.5 text-xs text-muted-foreground">
-                      Belum dipakai objek budaya mana pun.
+                      {isEn ? "Not used by any cultural item yet." : "Belum dipakai objek budaya mana pun."}
                     </p>
                   )}
                 </div>
@@ -738,17 +763,21 @@ export function MediaView({ route }: { route: Route }) {
                   <DialogFooter className="gap-2 sm:gap-0">
                     <Button variant="outline" onClick={() => void toggleStatus()} disabled={busyStatus}>
                       {busyStatus ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArchiveRestore className="h-4 w-4" />}
-                      {detail.status === "ACTIVE" ? "Arsipkan" : "Aktifkan"}
+                      {detail.status === "ACTIVE" ? (isEn ? "Archive" : "Arsipkan") : isEn ? "Activate" : "Aktifkan"}
                     </Button>
                     <ConfirmDialog
                       trigger={
                         <Button variant="outline" className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive">
-                          <Trash2 className="h-4 w-4" /> Hapus
+                          <Trash2 className="h-4 w-4" /> {isEn ? "Delete" : "Hapus"}
                         </Button>
                       }
-                      title="Hapus media?"
-                      description={`“${detail.name}” akan dihapus permanen dari pustaka. Jika masih dipakai objek budaya, server akan menolak (409) — periksa relasi penggunaan di atas.`}
-                      confirmLabel="Ya, hapus"
+                      title={isEn ? "Delete media?" : "Hapus media?"}
+                      description={
+                        isEn
+                          ? `"${detail.name}" will be permanently deleted from the library. If still linked to cultural items, the server will reject (409) — check usage relations above.`
+                          : `“${detail.name}” akan dihapus permanen dari pustaka. Jika masih dipakai objek budaya, server akan menolak (409) — periksa relasi penggunaan di atas.`
+                      }
+                      confirmLabel={isEn ? "Yes, delete" : "Ya, hapus"}
                       destructive
                       loading={busyDelete}
                       onConfirm={() => void doDelete()}
@@ -761,11 +790,10 @@ export function MediaView({ route }: { route: Route }) {
         </DialogContent>
       </Dialog>
 
-      {/* Toast hint untuk drag-drop */}
       {dragOver && (
         <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center" aria-hidden>
           <span className="flex items-center gap-2 rounded-full bg-brand-ink px-4 py-2 text-xs font-bold text-white shadow-lg">
-            <CloudUpload className="h-4 w-4" /> Lepaskan berkas untuk mengunggah
+            <CloudUpload className="h-4 w-4" /> {isEn ? "Drop files to upload" : "Lepaskan berkas untuk mengunggah"}
           </span>
         </div>
       )}

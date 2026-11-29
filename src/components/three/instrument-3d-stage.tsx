@@ -29,7 +29,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { toast } from "sonner";
 import {
   INTERACTION_META,
@@ -41,11 +40,7 @@ import {
   getScaleTestSequence,
 } from "@/data/instrument-melodies";
 import { soundEngine } from "@/lib/sound-engine";
-import {
-  drawHandSkeleton,
-  getHandLandmarker,
-  type NormalizedLandmark,
-} from "@/components/three/air-gamelan";
+import type { NormalizedLandmark } from "@/components/three/air-gamelan";
 
 interface BoundaryProps {
   resetKey?: string;
@@ -479,7 +474,6 @@ export function Instrument3DStage({
   volume = 0.78,
   onVolumeChange,
 }: Instrument3DStageProps) {
-  const isMobile = useIsMobile();
   const [activeNoteIdx, setActiveNoteIdx] = React.useState<number | null>(null);
   const [autoRotate, setAutoRotate] = React.useState<boolean>(true);
   const [cameraKey, setCameraKey] = React.useState<number>(0);
@@ -526,13 +520,6 @@ export function Instrument3DStage({
   const lastNoteChangeTimeRef = React.useRef(0);
   const smoothCursorRef = React.useRef<{ x: number; y: number }>({ x: 0.5, y: 0.5 });
   const strikeResetTimerRef = React.useRef<NodeJS.Timeout | null>(null);
-
-  // Nonaktifkan Kamera AI otomatis pada layar HP untuk menghemat baterai & memori
-  React.useEffect(() => {
-    if (isMobile && cameraAiEnabled) {
-      setCameraAiEnabled(false);
-    }
-  }, [isMobile, cameraAiEnabled]);
 
   // Refs animasi 3D & deteksi gerakan
   const strikePulseRef = React.useRef(0);
@@ -797,6 +784,9 @@ export function Instrument3DStage({
           video.srcObject = stream;
           await video.play();
         }
+        const { drawHandSkeleton, getHandLandmarker } = await import(
+          "@/components/three/air-gamelan"
+        );
         const landmarker = await getHandLandmarker();
         if (cancelled) return;
         setCameraAiLoading(false);
@@ -1102,30 +1092,27 @@ export function Instrument3DStage({
             </Button>
           )}
 
-          {/* Tombol Mode Kamera AI (MediaPipe Hands) — Khusus Layar Desktop (Nonaktif di HP untuk performa & hemat daya) */}
-          {!isMobile && (
-            <Button
-              type="button"
-              size="sm"
-              variant={cameraAiEnabled ? "default" : "outline"}
-              onClick={() => setCameraAiEnabled((prev) => !prev)}
-              className={cn(
-                "h-8 rounded-full text-xs font-semibold",
-                cameraAiEnabled
-                  ? "btn-waranusa text-white"
-                  : "border-[#6E472D]/40 text-[#2D1E12] bg-white hover:bg-[#FAF3E6]"
-              )}
-            >
-              {cameraAiLoading ? (
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-              ) : cameraAiEnabled ? (
-                <CameraOff className="mr-1.5 h-3.5 w-3.5" />
-              ) : (
-                <Camera className="mr-1.5 h-3.5 w-3.5 text-[#6E472D]" />
-              )}
-              {cameraAiEnabled ? "Matikan Kamera AI" : "Mode Kamera AI (Gestur Tangan)"}
-            </Button>
-          )}
+          <Button
+            type="button"
+            size="sm"
+            variant={cameraAiEnabled ? "default" : "outline"}
+            onClick={() => setCameraAiEnabled((prev) => !prev)}
+            className={cn(
+              "h-8 rounded-full text-xs font-semibold shrink-0",
+              cameraAiEnabled
+                ? "btn-waranusa text-white"
+                : "border-[#6E472D]/40 text-[#2D1E12] bg-white hover:bg-[#FAF3E6]"
+            )}
+          >
+            {cameraAiLoading ? (
+              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+            ) : cameraAiEnabled ? (
+              <CameraOff className="mr-1.5 h-3.5 w-3.5" />
+            ) : (
+              <Camera className="mr-1.5 h-3.5 w-3.5 text-[#6E472D]" />
+            )}
+            {cameraAiEnabled ? "Matikan Kamera AI" : "Mode Kamera AI (Gestur Tangan)"}
+          </Button>
         </div>
       </div>
 
@@ -1519,6 +1506,7 @@ export function Instrument3DStage({
             <div className="relative aspect-4/3 w-full">
               <video
                 ref={videoRef}
+                autoPlay
                 playsInline
                 muted
                 className="h-full w-full -scale-x-100 object-cover opacity-75"

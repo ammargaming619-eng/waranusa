@@ -25,6 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState, ErrorState } from "@/components/shared/states";
+import { useTranslation } from "@/lib/i18n-store";
 import { BookMarked, ExternalLink, Pencil, PlusCircle, Search, Trash2 } from "lucide-react";
 
 const SOURCE_BADGE: Record<SourceType, string> = {
@@ -61,6 +62,8 @@ const EMPTY: FormState = {
 };
 
 export function SourcesView() {
+  const language = useTranslation((s) => s.language);
+  const isEn = language === "EN";
   const user = useAuth((s) => s.user);
   const canManage = !!user && (user.role === "SUPER_ADMIN" || user.role === "EDITOR");
 
@@ -116,11 +119,11 @@ export function SourcesView() {
 
   const save = async () => {
     const errs: Record<string, string> = {};
-    if (!form.title.trim()) errs.title = "Judul sumber wajib diisi.";
-    if (form.url && !/^https?:\/\//i.test(form.url.trim())) errs.url = "URL harus dimulai http:// atau https://.";
+    if (!form.title.trim()) errs.title = isEn ? "Source title is required." : "Judul sumber wajib diisi.";
+    if (form.url && !/^https?:\/\//i.test(form.url.trim())) errs.url = isEn ? "URL must start with http:// or https://." : "URL harus dimulai http:// atau https://.";
     setFieldErrors(errs);
     if (Object.keys(errs).length > 0) {
-      toast.error("Periksa kembali formulir sumber.");
+      toast.error(isEn ? "Please check the source form." : "Periksa kembali formulir sumber.");
       return;
     }
     setSaving(true);
@@ -138,10 +141,10 @@ export function SourcesView() {
     try {
       if (editing) {
         await api.admin.sources.update(editing.id, payload);
-        toast.success(`Sumber “${payload.title}” diperbarui.`);
+        toast.success(isEn ? `Source "${payload.title}" updated.` : `Sumber “${payload.title}” diperbarui.`);
       } else {
         await api.admin.sources.create(payload);
-        toast.success(`Sumber “${payload.title}” ditambahkan.`);
+        toast.success(isEn ? `Source "${payload.title}" added.` : `Sumber “${payload.title}” ditambahkan.`);
       }
       setDialogOpen(false);
       await listQ.refetch();
@@ -150,7 +153,7 @@ export function SourcesView() {
         if (e.fields) setFieldErrors(e.fields);
         toast.error(e.message);
       } else {
-        toast.error("Terjadi kesalahan tak terduga.");
+        toast.error(isEn ? "An unexpected error occurred." : "Terjadi kesalahan tak terduga.");
       }
     } finally {
       setSaving(false);
@@ -161,10 +164,10 @@ export function SourcesView() {
     setBusyDeleteId(s.id);
     try {
       await api.admin.sources.delete(s.id);
-      toast.success(`Sumber “${s.title}” dihapus.`);
+      toast.success(isEn ? `Source "${s.title}" deleted.` : `Sumber “${s.title}” dihapus.`);
       await listQ.refetch();
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : "Gagal menghapus sumber.");
+      toast.error(e instanceof ApiError ? e.message : isEn ? "Failed to delete source." : "Gagal menghapus sumber.");
     } finally {
       setBusyDeleteId(null);
     }
@@ -174,32 +177,39 @@ export function SourcesView() {
     <div className="mx-auto max-w-6xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold tracking-tight text-brand-ink sm:text-2xl">Sumber & Atribusi</h1>
-          <p className="text-sm text-muted-foreground">Referensi keilmuan yang memperkuat kredibilitas konten budaya.</p>
+          <h1 className="text-xl font-extrabold tracking-tight text-brand-ink sm:text-2xl">{isEn ? "Sources & Attribution" : "Sumber & Atribusi"}</h1>
+          <p className="text-sm text-muted-foreground">
+            {isEn ? "Academic and archival references that strengthen cultural content credibility." : "Referensi keilmuan yang memperkuat kredibilitas konten budaya."}
+          </p>
         </div>
         {canManage && (
           <Button onClick={openCreate} className="bg-[#8C5E3C] hover:bg-[#6E472D] text-white font-bold cursor-pointer">
-            <PlusCircle className="h-4 w-4 mr-1.5" /> Sumber
+            <PlusCircle className="h-4 w-4 mr-1.5" /> {isEn ? "Add Source" : "Sumber"}
           </Button>
         )}
       </div>
 
-      {/* Filter */}
       <Card className="p-3">
         <div className="grid gap-2 sm:grid-cols-[1fr_200px]">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari judul/creator sumber…" className="pl-9" aria-label="Cari sumber" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={isEn ? "Search source title or creator..." : "Cari judul/creator sumber…"}
+              className="pl-9"
+              aria-label={isEn ? "Search sources" : "Cari sumber"}
+            />
           </div>
           <Select value={type} onValueChange={setType}>
-            <SelectTrigger aria-label="Filter tipe sumber" className="w-full">
-              <SelectValue placeholder="Semua tipe" />
+            <SelectTrigger aria-label={isEn ? "Filter source type" : "Filter tipe sumber"} className="w-full">
+              <SelectValue placeholder={isEn ? "All types" : "Semua tipe"} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">Semua Tipe</SelectItem>
+              <SelectItem value="ALL">{isEn ? "All Types" : "Semua Tipe"}</SelectItem>
               {SOURCE_TYPES.map((t) => (
                 <SelectItem key={t} value={t}>
-                  {labelSourceType(t)}
+                  {labelSourceType(t, language)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -207,7 +217,6 @@ export function SourcesView() {
         </div>
       </Card>
 
-      {/* Tabel */}
       <Card className="overflow-hidden">
         {listQ.error ? (
           <ErrorState message={listQ.error} onRetry={listQ.refetch} className="m-4" />
@@ -220,23 +229,31 @@ export function SourcesView() {
         ) : rows.length === 0 ? (
           <EmptyState
             icon={BookMarked}
-            title={debounced || type !== "ALL" ? "Tidak ada sumber cocok" : "Belum ada sumber"}
-            message={debounced || type !== "ALL" ? "Coba ubah kata kunci atau tipe sumber." : "Tambahkan referensi pertama untuk memperkuat konten."}
+            title={debounced || type !== "ALL" ? (isEn ? "No matching sources" : "Tidak ada sumber cocok") : isEn ? "No sources yet" : "Belum ada sumber"}
+            message={
+              debounced || type !== "ALL"
+                ? isEn
+                  ? "Try changing the keyword or source type."
+                  : "Coba ubah kata kunci atau tipe sumber."
+                : isEn
+                  ? "Add your first reference to strengthen content credibility."
+                  : "Tambahkan referensi pertama untuk memperkuat konten."
+            }
             className="border-0 bg-transparent"
           />
         ) : (
           <Table className="table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[28%] min-w-[160px]">Judul</TableHead>
+                <TableHead className="w-[28%] min-w-[160px]">{isEn ? "Title" : "Judul"}</TableHead>
                 <TableHead className="hidden w-[14%] md:table-cell">Creator</TableHead>
-                <TableHead className="w-[12%] min-w-[90px]">Tipe</TableHead>
-                <TableHead className="hidden w-[16%] lg:table-cell">Item Terkait</TableHead>
+                <TableHead className="w-[12%] min-w-[90px]">{isEn ? "Type" : "Tipe"}</TableHead>
+                <TableHead className="hidden w-[16%] lg:table-cell">{isEn ? "Linked Item" : "Item Terkait"}</TableHead>
                 <TableHead className="hidden w-[16%] xl:table-cell">URL</TableHead>
-                <TableHead className="hidden w-[14%] sm:table-cell">Akses</TableHead>
+                <TableHead className="hidden w-[14%] sm:table-cell">{isEn ? "Accessed" : "Akses"}</TableHead>
                 {canManage && (
                   <TableHead className="w-20 text-right">
-                    <span className="sr-only">Aksi</span>
+                    <span className="sr-only">{isEn ? "Actions" : "Aksi"}</span>
                   </TableHead>
                 )}
               </TableRow>
@@ -257,7 +274,7 @@ export function SourcesView() {
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className={`text-[11px] font-semibold whitespace-nowrap ${SOURCE_BADGE[s.sourceType] ?? ""}`}>
-                        {labelSourceType(s.sourceType)}
+                        {labelSourceType(s.sourceType, language)}
                       </Badge>
                     </TableCell>
                     <TableCell className="hidden min-w-0 lg:table-cell">
@@ -298,18 +315,18 @@ export function SourcesView() {
                     {canManage && (
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-stone-600 hover:text-[#8C5E3C] hover:bg-amber-100/50" onClick={() => openEdit(s)} aria-label={`Edit sumber ${s.title}`}>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-stone-600 hover:text-[#8C5E3C] hover:bg-amber-100/50" onClick={() => openEdit(s)} aria-label={isEn ? `Edit source ${s.title}` : `Edit sumber ${s.title}`}>
                             <Pencil className="h-4 w-4" />
                           </Button>
                           <ConfirmDialog
                             trigger={
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive hover:bg-red-50" aria-label={`Hapus sumber ${s.title}`}>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive hover:bg-red-50" aria-label={isEn ? `Delete source ${s.title}` : `Hapus sumber ${s.title}`}>
                                 <Trash2 className="h-4 w-4" />
                               </Button>
                             }
-                            title="Hapus referensi sumber?"
-                            description={`Sumber “${s.title}” akan dihapus secara permanen.`}
-                            confirmLabel="Ya, hapus"
+                            title={isEn ? "Delete reference source?" : "Hapus referensi sumber?"}
+                            description={isEn ? `Source "${s.title}" will be permanently deleted.` : `Sumber “${s.title}” akan dihapus secara permanen.`}
+                            confirmLabel={isEn ? "Yes, delete" : "Ya, hapus"}
                             destructive
                             loading={busyDeleteId === s.id}
                             onConfirm={() => void doDelete(s)}
@@ -324,24 +341,25 @@ export function SourcesView() {
           </Table>
         )}
       </Card>
-      <p className="text-xs text-muted-foreground">Total {rows.length} sumber.</p>
+      <p className="text-xs text-muted-foreground">{isEn ? `Total ${rows.length} sources.` : `Total ${rows.length} sumber.`}</p>
 
-      {/* Dialog create/edit */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>{editing ? `Edit Sumber — ${editing.title}` : "Sumber Baru"}</DialogTitle>
-            <DialogDescription>Catat referensi secara lengkap untuk atribusi & verifikasi.</DialogDescription>
+            <DialogTitle>{editing ? `${isEn ? "Edit Source" : "Edit Sumber"} — ${editing.title}` : isEn ? "New Source" : "Sumber Baru"}</DialogTitle>
+            <DialogDescription>
+              {isEn ? "Record complete references for attribution & verification." : "Catat referensi secara lengkap untuk atribusi & verifikasi."}
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="so-item">Objek Budaya Terkait (opsional)</Label>
+              <Label htmlFor="so-item">{isEn ? "Linked Cultural Item (optional)" : "Objek Budaya Terkait (opsional)"}</Label>
               <Select value={form.itemId || "NONE"} onValueChange={(v) => set("itemId", v === "NONE" ? "" : v)}>
                 <SelectTrigger id="so-item" className="w-full">
-                  <SelectValue placeholder="Tidak terkait item" />
+                  <SelectValue placeholder={isEn ? "Not linked to an item" : "Tidak terkait item"} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="NONE">— Tidak terkait item —</SelectItem>
+                  <SelectItem value="NONE">{isEn ? "— Not linked to an item —" : "— Tidak terkait item —"}</SelectItem>
                   {(itemsQ.data ?? []).map((i) => (
                     <SelectItem key={i.id} value={i.id}>
                       {i.title}
@@ -352,18 +370,18 @@ export function SourcesView() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="so-title">
-                Judul <span className="text-destructive">*</span>
+                {isEn ? "Title" : "Judul"} <span className="text-destructive">*</span>
               </Label>
-              <Input id="so-title" value={form.title} onChange={(e) => set("title", e.target.value)} placeholder="cth. Ensikologi Budaya Nusantara" aria-required="true" aria-invalid={!!fieldErrors.title} />
+              <Input id="so-title" value={form.title} onChange={(e) => set("title", e.target.value)} placeholder={isEn ? "e.g. Encyclopedia of Nusantara Culture" : "cth. Ensikologi Budaya Nusantara"} aria-required="true" aria-invalid={!!fieldErrors.title} />
               {fieldErrors.title && <p className="text-xs font-medium text-destructive">{fieldErrors.title}</p>}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="so-creator">Creator / Penulis</Label>
-                <Input id="so-creator" value={form.creator} onChange={(e) => set("creator", e.target.value)} placeholder="cth. Tim WaraNusa" />
+                <Label htmlFor="so-creator">{isEn ? "Creator / Author" : "Creator / Penulis"}</Label>
+                <Input id="so-creator" value={form.creator} onChange={(e) => set("creator", e.target.value)} placeholder={isEn ? "e.g. WaraNusa Team" : "cth. Tim WaraNusa"} />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="so-type">Tipe Sumber</Label>
+                <Label htmlFor="so-type">{isEn ? "Source Type" : "Tipe Sumber"}</Label>
                 <Select value={form.sourceType} onValueChange={(v) => set("sourceType", v)}>
                   <SelectTrigger id="so-type" className="w-full">
                     <SelectValue />
@@ -371,7 +389,7 @@ export function SourcesView() {
                   <SelectContent>
                     {SOURCE_TYPES.map((t) => (
                       <SelectItem key={t} value={t}>
-                        {labelSourceType(t)}
+                        {labelSourceType(t, language)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -385,30 +403,36 @@ export function SourcesView() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="so-attr">Atribusi</Label>
-                <Input id="so-attr" value={form.attribution} onChange={(e) => set("attribution", e.target.value)} placeholder="cth. Dokumentasi Museum Nasional" />
+                <Label htmlFor="so-attr">{isEn ? "Attribution" : "Atribusi"}</Label>
+                <Input id="so-attr" value={form.attribution} onChange={(e) => set("attribution", e.target.value)} placeholder={isEn ? "e.g. National Museum Documentation" : "cth. Dokumentasi Museum Nasional"} />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="so-license">Lisensi</Label>
-                <Input id="so-license" value={form.license} onChange={(e) => set("license", e.target.value)} placeholder="cth. CC BY-SA 4.0" />
+                <Label htmlFor="so-license">{isEn ? "License" : "Lisensi"}</Label>
+                <Input id="so-license" value={form.license} onChange={(e) => set("license", e.target.value)} placeholder={isEn ? "e.g. CC BY-SA 4.0" : "cth. CC BY-SA 4.0"} />
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="so-date">Tanggal Akses</Label>
+              <Label htmlFor="so-date">{isEn ? "Access Date" : "Tanggal Akses"}</Label>
               <Input id="so-date" type="date" value={form.accessDate} onChange={(e) => set("accessDate", e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="so-note">Catatan Verifikasi</Label>
-              <Textarea id="so-note" value={form.verificationNote} onChange={(e) => set("verificationNote", e.target.value)} rows={2} placeholder="cth. Diverifikasi editor — informasi cocok dengan 2 sumber lain" />
+              <Label htmlFor="so-note">{isEn ? "Verification Note" : "Catatan Verifikasi"}</Label>
+              <Textarea
+                id="so-note"
+                value={form.verificationNote}
+                onChange={(e) => set("verificationNote", e.target.value)}
+                rows={2}
+                placeholder={isEn ? "e.g. Verified by editor — cross-checked with 2 other sources" : "cth. Diverifikasi editor — informasi cocok dengan 2 sumber lain"}
+              />
             </div>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDialogOpen(false)} disabled={saving}>
-              Batal
+              {isEn ? "Cancel" : "Batal"}
             </Button>
             <Button onClick={() => void save()} disabled={saving} className="bg-[#8C5E3C] hover:bg-[#6E472D] text-white font-bold">
               {saving && <span className="mr-1 inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden />}
-              {editing ? "Simpan Perubahan" : "Tambah Sumber"}
+              {editing ? (isEn ? "Save Changes" : "Simpan Perubahan") : isEn ? "Add Source" : "Tambah Sumber"}
             </Button>
           </DialogFooter>
         </DialogContent>

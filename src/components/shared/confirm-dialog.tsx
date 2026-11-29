@@ -13,16 +13,14 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "@/lib/i18n-store";
 
-/**
- * Dialog konfirmasi untuk tindakan penting (hapus, publikasi, dsb.)
- */
 export function ConfirmDialog({
   trigger,
   title,
   description,
-  confirmLabel = "Ya, lanjutkan",
-  cancelLabel = "Batal",
+  confirmLabel,
+  cancelLabel,
   destructive = false,
   loading = false,
   onConfirm,
@@ -38,6 +36,9 @@ export function ConfirmDialog({
   onConfirm: () => void;
   children?: React.ReactNode;
 }) {
+  const isEn = useTranslation((s) => s.language === "EN");
+  const resolvedConfirm = confirmLabel ?? (isEn ? "Yes, continue" : "Ya, lanjutkan");
+  const resolvedCancel = cancelLabel ?? (isEn ? "Cancel" : "Batal");
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
@@ -48,7 +49,7 @@ export function ConfirmDialog({
           {children}
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={loading}>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogCancel disabled={loading}>{resolvedCancel}</AlertDialogCancel>
           <AlertDialogAction
             disabled={loading}
             onClick={(e) => {
@@ -61,7 +62,7 @@ export function ConfirmDialog({
             )}
           >
             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {confirmLabel}
+            {resolvedConfirm}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

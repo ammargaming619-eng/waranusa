@@ -4,16 +4,19 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { itemStatusColor } from "@/lib/api-client";
 import { labelItemStatus, labelRole } from "@/lib/constants";
+import { useTranslation } from "@/lib/i18n-store";
 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
+  const language = useTranslation((s) => s.language);
   return (
     <Badge variant="outline" className={cn("font-semibold", itemStatusColor(status), className)}>
-      {labelItemStatus(status)}
+      {labelItemStatus(status, language)}
     </Badge>
   );
 }
 
 export function RoleBadge({ role, className }: { role: string; className?: string }) {
+  const language = useTranslation((s) => s.language);
   return (
     <Badge
       variant="outline"
@@ -28,7 +31,7 @@ export function RoleBadge({ role, className }: { role: string; className?: strin
         className
       )}
     >
-      {labelRole(role)}
+      {labelRole(role, language)}
     </Badge>
   );
 }

@@ -27,6 +27,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState, ErrorState } from "@/components/shared/states";
+import { useTranslation } from "@/lib/i18n-store";
 import { cn } from "@/lib/utils";
 import {
   BookOpen,
@@ -43,12 +44,12 @@ import {
 } from "lucide-react";
 
 const TABS = [
-  { value: "SUBMITTED", label: "Diajukan" },
-  { value: "IN_REVIEW", label: "Menunggu Peninjauan" },
-  { value: "NEEDS_REVISION", label: "Perlu Revisi" },
-  { value: "APPROVED", label: "Disetujui" },
-  { value: "REJECTED", label: "Ditolak" },
-  { value: "ALL", label: "Semua" },
+  { value: "SUBMITTED", label: "Diajukan", labelEn: "Submitted" },
+  { value: "IN_REVIEW", label: "Menunggu Peninjauan", labelEn: "In Review" },
+  { value: "NEEDS_REVISION", label: "Perlu Revisi", labelEn: "Needs Revision" },
+  { value: "APPROVED", label: "Disetujui", labelEn: "Approved" },
+  { value: "REJECTED", label: "Ditolak", labelEn: "Rejected" },
+  { value: "ALL", label: "Semua", labelEn: "All" },
 ] as const;
 
 const ACTION_LABELS: Record<string, string> = {
@@ -57,6 +58,14 @@ const ACTION_LABELS: Record<string, string> = {
   REQUEST_REVISION: "Revisi Diminta",
   APPROVE: "Disetujui",
   REJECT: "Ditolak",
+};
+
+const ACTION_LABELS_EN: Record<string, string> = {
+  SUBMIT: "Submitted",
+  START_REVIEW: "Review Started",
+  REQUEST_REVISION: "Revision Requested",
+  APPROVE: "Approved",
+  REJECT: "Rejected",
 };
 
 type ModerationAction = "revise" | "approve" | "reject";
@@ -161,6 +170,8 @@ const DEFAULT_MOCK_CONTRIBUTIONS: Contribution[] = [
 ];
 
 export function ContributionsView({ route }: { route: Route }) {
+  const language = useTranslation((s) => s.language);
+  const isEn = language === "EN";
   const user = useAuth((s) => s.user);
   const canPublish = !!user && (user.role === "SUPER_ADMIN" || user.role === "EDITOR");
   const {
@@ -208,7 +219,7 @@ export function ContributionsView({ route }: { route: Route }) {
       if (fallback) {
         setDetail(fallback);
       } else {
-        toast.error("Gagal memuat detail kontribusi.");
+        toast.error(isEn ? "Failed to load contribution details." : "Gagal memuat detail kontribusi.");
         setDetailId(null);
       }
     } finally {
@@ -227,7 +238,7 @@ export function ContributionsView({ route }: { route: Route }) {
         {
           id: `rev-local-${Date.now()}`,
           action: "START_REVIEW",
-          note: "Peninjauan dimulai oleh kurator.",
+          note: isEn ? "Review started by curator." : "Peninjauan dimulai oleh kurator.",
           createdAt: new Date().toISOString(),
           reviewer: { id: user?.id ?? "usr", name: user?.name ?? "Evaluator Super Admin", role: user?.role ?? "SUPER_ADMIN" },
         },
@@ -236,13 +247,11 @@ export function ContributionsView({ route }: { route: Route }) {
 
     try {
       await api.admin.contributions.setStatus(c.id, { status: "IN_REVIEW" });
-    } catch {
-      // In offline/mock mode, API might fail; local state carries through
-    }
+    } catch {}
 
     setLocalOverrides((prev) => ({ ...prev, [c.id]: updated }));
     setDetail(updated);
-    toast.success(`Peninjauan dimulai untuk “${c.title}”.`);
+    toast.success(isEn ? `Review started for "${c.title}".` : `Peninjauan dimulai untuk “${c.title}”.`);
     void listQ.refetch();
     setActionBusy(false);
   };
@@ -258,7 +267,15 @@ export function ContributionsView({ route }: { route: Route }) {
     if (!detail || !modAction) return;
     const requiresNote = modAction !== "approve";
     if (requiresNote && !note.trim()) {
-      setNoteError(modAction === "revise" ? "Catatan revisi wajib diisi untuk kontributor." : "Alasan penolakan wajib diisi.");
+      setNoteError(
+        modAction === "revise"
+          ? isEn
+            ? "Revision notes are required for the contributor."
+            : "Catatan revisi wajib diisi untuk kontributor."
+          : isEn
+            ? "Rejection reason is required."
+            : "Alasan penolakan wajib diisi."
+      );
       return;
     }
     setActionBusy(true);
@@ -273,7 +290,7 @@ export function ContributionsView({ route }: { route: Route }) {
         {
           id: `rev-local-${Date.now()}`,
           action: modAction === "revise" ? "REQUEST_REVISION" : modAction === "reject" ? "REJECT" : "APPROVE",
-          note: note.trim() || (modAction === "approve" ? "Disetujui untuk publikasi katalog budaya." : null),
+          note: note.trim() || (modAction === "approve" ? (isEn ? "Approved for cultural catalog publication." : "Disetujui untuk publikasi katalog budaya.") : null),
           createdAt: new Date().toISOString(),
           reviewer: { id: user?.id ?? "usr", name: user?.name ?? "Evaluator Super Admin", role: user?.role ?? "SUPER_ADMIN" },
         },
@@ -291,11 +308,9 @@ export function ContributionsView({ route }: { route: Route }) {
       const res = await api.admin.contributions.setStatus(detail.id, payload);
       createdId = (res.data as StatusResult).culturalItemId ?? null;
     } catch {
-      // fallback in local
       if (modAction === "approve" && publishNow) createdId = `item-draft-${detail.id}`;
     }
 
-    // Update reactive cms-store
     if (modAction === "approve") {
       approveContribution(detail.id, note);
     } else if (modAction === "reject") {
@@ -305,13 +320,23 @@ export function ContributionsView({ route }: { route: Route }) {
     setLocalOverrides((prev) => ({ ...prev, [detail.id]: updated }));
     toast.success(
       modAction === "revise"
-        ? "Permintaan revisi dikirim ke kontributor."
+        ? isEn
+          ? "Revision request sent to contributor."
+          : "Permintaan revisi dikirim ke kontributor."
         : modAction === "reject"
-          ? "Kontribusi ditolak."
-          : `Kontribusi "${detail.title}" berhasil disetujui & dipublikasikan ke katalog!`
+          ? isEn
+            ? "Contribution rejected."
+            : "Kontribusi ditolak."
+          : isEn
+            ? `Contribution "${detail.title}" approved & published to catalog!`
+            : `Kontribusi "${detail.title}" berhasil disetujui & dipublikasikan ke katalog!`
     );
     if (modAction === "approve") {
-      toast.info(`Objek budaya "${detail.title}" otomatis terbit di Katalog Publik & Objek Budaya.`);
+      toast.info(
+        isEn
+          ? `Cultural item "${detail.title}" is now live in the Public Catalog & Cultural Items.`
+          : `Objek budaya "${detail.title}" otomatis terbit di Katalog Publik & Objek Budaya.`
+      );
     }
     setModAction(null);
     setDetailId(null);
@@ -377,15 +402,17 @@ export function ContributionsView({ route }: { route: Route }) {
   return (
     <div className="mx-auto max-w-6xl space-y-4">
       <div>
-        <h1 className="text-xl font-extrabold tracking-tight text-brand-ink sm:text-2xl">Kontribusi Masyarakat</h1>
-        <p className="text-sm text-muted-foreground">Tinjau, revisi, atau setujui usulan konten budaya dari publik.</p>
+        <h1 className="text-xl font-extrabold tracking-tight text-brand-ink sm:text-2xl">{isEn ? "Community Contributions" : "Kontribusi Masyarakat"}</h1>
+        <p className="text-sm text-muted-foreground">
+          {isEn ? "Review, request revisions, or approve cultural content submissions from the public." : "Tinjau, revisi, atau setujui usulan konten budaya dari publik."}
+        </p>
       </div>
 
       <Tabs value={active} onValueChange={(v) => navigate(buildQuery("admin/contributions", { status: v === "ALL" ? undefined : v }))}>
         <TabsList className="h-auto w-full flex-wrap justify-start gap-1 bg-card p-1.5">
           {TABS.map((t) => (
             <TabsTrigger key={t.value} value={t.value} className="text-xs font-semibold data-[state=active]:text-brand-ink">
-              {t.label}
+              {isEn ? t.labelEn : t.label}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -402,8 +429,16 @@ export function ContributionsView({ route }: { route: Route }) {
       ) : items.length === 0 ? (
         <EmptyState
           icon={HandHeart}
-          title={active === "ALL" ? "Belum ada kontribusi" : `Tidak ada kontribusi berstatus “${labelContributionStatus(active)}”`}
-          message="Kontribusi dari halaman publik akan muncul di sini untuk ditinjau."
+          title={
+            active === "ALL"
+              ? isEn
+                ? "No contributions yet"
+                : "Belum ada kontribusi"
+              : isEn
+                ? `No contributions with status "${labelContributionStatus(active, language)}"`
+                : `Tidak ada kontribusi berstatus “${labelContributionStatus(active, language)}”`
+          }
+          message={isEn ? "Submissions from the public site will appear here for review." : "Kontribusi dari halaman publik akan muncul di sini untuk ditinjau."}
         />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -413,7 +448,7 @@ export function ContributionsView({ route }: { route: Route }) {
               className="card-hover cursor-pointer"
               role="button"
               tabIndex={0}
-              aria-label={`Buka detail kontribusi ${c.title}`}
+              aria-label={isEn ? `Open contribution details for ${c.title}` : `Buka detail kontribusi ${c.title}`}
               onClick={() => void openDetail(c.id)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
@@ -428,7 +463,7 @@ export function ContributionsView({ route }: { route: Route }) {
                     {c.title}
                   </h3>
                   <Badge variant="outline" className={cn("shrink-0 text-[10px] font-bold", contributionStatusColor(c.status))}>
-                    {labelContributionStatus(c.status)}
+                    {labelContributionStatus(c.status, language)}
                   </Badge>
                 </div>
                 <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -458,13 +493,12 @@ export function ContributionsView({ route }: { route: Route }) {
       {metaInfo && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">
-            Total <span className="font-bold text-brand-ink">{metaInfo.total}</span> kontribusi
+            Total <span className="font-bold text-brand-ink">{metaInfo.total}</span> {isEn ? "contributions" : "kontribusi"}
           </p>
           <MiniPager page={metaInfo.page} totalPages={metaInfo.totalPages} onPage={(p) => navigate(buildQuery("admin/contributions", { status: active === "ALL" ? undefined : active, page: String(p) }))} />
         </div>
       )}
 
-      {/* Dialog detail + moderasi */}
       <Dialog open={!!detailId} onOpenChange={(v) => !v && setDetailId(null)}>
         <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-2xl">
           {detailLoading || !detail ? (
@@ -479,46 +513,46 @@ export function ContributionsView({ route }: { route: Route }) {
                 <div className="flex flex-wrap items-center gap-2 pr-6">
                   <DialogTitle className="text-left">{detail.title}</DialogTitle>
                   <Badge variant="outline" className={cn("text-[10px] font-bold", contributionStatusColor(detail.status))}>
-                    {labelContributionStatus(detail.status)}
+                    {labelContributionStatus(detail.status, language)}
                   </Badge>
                 </div>
                 <DialogDescription>
-                  <span className="font-mono font-semibold text-[#8C5E3C]">{detail.refCode}</span> · diajukan {fmtDateID(detail.createdAt, true)}
+                  <span className="font-mono font-semibold text-[#8C5E3C]">{detail.refCode}</span> · {isEn ? "submitted" : "diajukan"} {fmtDateID(detail.createdAt, true)}
                 </DialogDescription>
               </DialogHeader>
 
               <div className="space-y-4">
                 <div className="grid gap-2 rounded-xl border border-border bg-secondary/40 p-3 text-xs sm:grid-cols-2">
                   <p>
-                    <span className="font-semibold text-brand-ink">Pengirim:</span> {detail.submitterName}
+                    <span className="font-semibold text-brand-ink">{isEn ? "Submitter:" : "Pengirim:"}</span> {detail.submitterName}
                   </p>
                   <p className="truncate">
                     <span className="font-semibold text-brand-ink">Email:</span> {detail.submitterEmail}
                   </p>
                   <p>
-                    <span className="font-semibold text-brand-ink">Kategori:</span> {detail.categorySlug}
+                    <span className="font-semibold text-brand-ink">{isEn ? "Category:" : "Kategori:"}</span> {detail.categorySlug}
                   </p>
                   <p>
-                    <span className="font-semibold text-brand-ink">Wilayah:</span> {detail.region?.name ?? "-"}
+                    <span className="font-semibold text-brand-ink">{isEn ? "Region:" : "Wilayah:"}</span> {detail.region?.name ?? "-"}
                   </p>
                   {detail.sourceRef && (
                     <p className="sm:col-span-2">
-                      <span className="font-semibold text-brand-ink">Referensi:</span> {detail.sourceRef}
+                      <span className="font-semibold text-brand-ink">{isEn ? "Reference:" : "Referensi:"}</span> {detail.sourceRef}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">Deskripsi</p>
+                  <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">{isEn ? "Description" : "Deskripsi"}</p>
                   <p className="whitespace-pre-line rounded-xl border border-border p-3 text-sm leading-relaxed">{detail.description}</p>
                 </div>
 
                 <Separator />
 
                 <div>
-                  <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">Riwayat Peninjauan</p>
+                  <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">{isEn ? "Review History" : "Riwayat Peninjauan"}</p>
                   {(detail.reviews ?? []).length === 0 ? (
-                    <p className="text-xs text-muted-foreground">Belum ada riwayat.</p>
+                    <p className="text-xs text-muted-foreground">{isEn ? "No history yet." : "Belum ada riwayat."}</p>
                   ) : (
                     <ol className="space-y-0">
                       {(detail.reviews ?? [])
@@ -529,9 +563,11 @@ export function ContributionsView({ route }: { route: Route }) {
                             {i < arr.length - 1 && <span className="absolute left-[7px] top-4 h-full w-px bg-border" aria-hidden />}
                             <span className="relative mt-1 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border-2 border-[#8C5E3C] bg-background" aria-hidden />
                             <div className="min-w-0">
-                              <p className="text-sm font-bold text-brand-ink">{ACTION_LABELS[r.action] ?? r.action}</p>
+                              <p className="text-sm font-bold text-brand-ink">
+                                {(isEn ? ACTION_LABELS_EN[r.action] : ACTION_LABELS[r.action]) ?? r.action}
+                              </p>
                               <p className="text-xs text-muted-foreground">
-                                {r.reviewer?.name ?? "Sistem"} · {fmtDateID(r.createdAt, true)}
+                                {r.reviewer?.name ?? (isEn ? "System" : "Sistem")} · {fmtDateID(r.createdAt, true)}
                               </p>
                               {r.note && <p className="mt-1 rounded-lg bg-secondary/60 px-2.5 py-1.5 text-xs italic">“{r.note}”</p>}
                             </div>
@@ -541,30 +577,29 @@ export function ContributionsView({ route }: { route: Route }) {
                   )}
                 </div>
 
-                {/* Aksi sesuai status */}
                 <Separator />
                 <div className="flex flex-wrap gap-2">
                   {detail.status === "SUBMITTED" && (
                     <Button onClick={() => void startReview(detail)} disabled={actionBusy}>
                       {actionBusy ? <span className="mr-1 inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden /> : <PlayCircle className="h-4 w-4" />}
-                      Mulai Peninjauan
+                      {isEn ? "Start Review" : "Mulai Peninjauan"}
                     </Button>
                   )}
                   {(detail.status === "IN_REVIEW" || detail.status === "NEEDS_REVISION") && (
                     <>
                       <Button onClick={() => openModDialog("approve")} disabled={actionBusy}>
-                        <CheckCircle2 className="h-4 w-4" /> Setujui
+                        <CheckCircle2 className="h-4 w-4" /> {isEn ? "Approve" : "Setujui"}
                       </Button>
                       <Button variant="outline" onClick={() => openModDialog("revise")} disabled={actionBusy}>
-                        <MessageSquareWarning className="h-4 w-4" /> Minta Revisi
+                        <MessageSquareWarning className="h-4 w-4" /> {isEn ? "Request Revision" : "Minta Revisi"}
                       </Button>
                       <Button variant="outline" className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => openModDialog("reject")} disabled={actionBusy}>
-                        <ThumbsDown className="h-4 w-4" /> Tolak
+                        <ThumbsDown className="h-4 w-4" /> {isEn ? "Reject" : "Tolak"}
                       </Button>
                     </>
                   )}
                   <Button variant="ghost" onClick={() => setDetailId(null)}>
-                    <Eye className="h-4 w-4" /> Tutup
+                    <Eye className="h-4 w-4" /> {isEn ? "Close" : "Tutup"}
                   </Button>
                 </div>
               </div>
@@ -573,26 +608,41 @@ export function ContributionsView({ route }: { route: Route }) {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog catatan moderasi */}
       <Dialog open={!!modAction} onOpenChange={(v) => !v && setModAction(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               {modAction === "approve" ? <CheckCircle2 className="h-5 w-5 text-brand-tropic" aria-hidden /> : modAction === "revise" ? <MessageSquareWarning className="h-5 w-5 text-brand-orange" aria-hidden /> : <XCircle className="h-5 w-5 text-destructive" aria-hidden />}
-              {modAction === "approve" ? "Setujui Kontribusi" : modAction === "revise" ? "Minta Revisi" : "Tolak Kontribusi"}
+              {modAction === "approve"
+                ? isEn
+                  ? "Approve Contribution"
+                  : "Setujui Kontribusi"
+                : modAction === "revise"
+                  ? isEn
+                    ? "Request Revision"
+                    : "Minta Revisi"
+                  : isEn
+                    ? "Reject Contribution"
+                    : "Tolak Kontribusi"}
             </DialogTitle>
             <DialogDescription>
               {modAction === "approve"
-                ? "Kontribusi akan ditandai disetujui. Catatan bersifat opsional."
+                ? isEn
+                  ? "Contribution will be marked as approved. Notes are optional."
+                  : "Kontribusi akan ditandai disetujui. Catatan bersifat opsional."
                 : modAction === "revise"
-                  ? "Kontributor akan menerima permintaan revisi beserta catatan Anda."
-                  : "Kontribusi akan ditolak — sampaikan alasan yang jelas."}
+                  ? isEn
+                    ? "The contributor will receive a revision request along with your notes."
+                    : "Kontributor akan menerima permintaan revisi beserta catatan Anda."
+                  : isEn
+                    ? "Contribution will be rejected — please provide a clear reason."
+                    : "Kontribusi akan ditolak — sampaikan alasan yang jelas."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="mod-note">
-                Catatan {modAction !== "approve" && <span className="text-destructive">*</span>}
+                {isEn ? "Notes" : "Catatan"} {modAction !== "approve" && <span className="text-destructive">*</span>}
               </Label>
               <Textarea
                 id="mod-note"
@@ -604,10 +654,16 @@ export function ContributionsView({ route }: { route: Route }) {
                 rows={4}
                 placeholder={
                   modAction === "approve"
-                    ? "cth. Terima kasih, narasi sudah lengkap dan akurat."
+                    ? isEn
+                      ? "e.g. Thank you, the narrative is complete and accurate."
+                      : "cth. Terima kasih, narasi sudah lengkap dan akurat."
                     : modAction === "revise"
-                      ? "cth. Mohon lengkapi sejarah dan tambahkan foto asli."
-                      : "cth. Informasi tidak dapat diverifikasi."
+                      ? isEn
+                        ? "e.g. Please expand the history section and add original photos."
+                        : "cth. Mohon lengkapi sejarah dan tambahkan foto asli."
+                      : isEn
+                        ? "e.g. Information could not be verified."
+                        : "cth. Informasi tidak dapat diverifikasi."
                 }
                 aria-required={modAction !== "approve"}
                 aria-invalid={!!noteError}
@@ -618,15 +674,17 @@ export function ContributionsView({ route }: { route: Route }) {
               <div className="flex items-start gap-2.5 rounded-xl border border-brand-gold/50 bg-brand-gold/10 p-3">
                 <Checkbox id="mod-publish" checked={publishNow} onCheckedChange={(v) => setPublishNow(v === true)} className="mt-0.5" />
                 <Label htmlFor="mod-publish" className="cursor-pointer text-xs font-semibold leading-relaxed text-brand-ink">
-                  Publikasikan langsung sebagai objek budaya
-                  <span className="block font-normal text-muted-foreground">Membuat draft objek budaya dari kontribusi ini.</span>
+                  {isEn ? "Publish immediately as cultural item" : "Publikasikan langsung sebagai objek budaya"}
+                  <span className="block font-normal text-muted-foreground">
+                    {isEn ? "Creates a cultural item draft from this contribution." : "Membuat draft objek budaya dari kontribusi ini."}
+                  </span>
                 </Label>
               </div>
             )}
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setModAction(null)} disabled={actionBusy}>
-              Batal
+              {isEn ? "Cancel" : "Batal"}
             </Button>
             <Button
               onClick={() => void runModeration()}
@@ -634,7 +692,17 @@ export function ContributionsView({ route }: { route: Route }) {
               className={modAction === "reject" ? "bg-destructive text-white hover:bg-destructive/90" : undefined}
             >
               {actionBusy && <ClipboardCheck className="h-4 w-4 animate-pulse" />}
-              {modAction === "approve" ? "Setujui" : modAction === "revise" ? "Kirim Permintaan Revisi" : "Tolak Kontribusi"}
+              {modAction === "approve"
+                ? isEn
+                  ? "Approve"
+                  : "Setujui"
+                : modAction === "revise"
+                  ? isEn
+                    ? "Send Revision Request"
+                    : "Kirim Permintaan Revisi"
+                  : isEn
+                    ? "Reject Contribution"
+                    : "Tolak Kontribusi"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -66,13 +66,29 @@ export type ProceduralModelKey = (typeof PROCEDURAL_MODELS)[number];
 export const SESSION_COOKIE = "waranusa_session";
 export const SESSION_TTL_DAYS = 7;
 
-export function labelRole(r: string): string {
+export function labelRole(r: string, lang: "ID" | "EN" = "ID"): string {
+  if (lang === "EN") {
+    return { SUPER_ADMIN: "Super Admin", EDITOR: "Editor", REVIEWER: "Reviewer", CONTRIBUTOR: "Contributor" }[r] ?? r;
+  }
   return { SUPER_ADMIN: "Super Admin", EDITOR: "Editor", REVIEWER: "Reviewer", CONTRIBUTOR: "Kontributor" }[r] ?? r;
 }
-export function labelItemStatus(s: string): string {
+export function labelItemStatus(s: string, lang: "ID" | "EN" = "ID"): string {
+  if (lang === "EN") {
+    return { DRAFT: "Draft", PUBLISHED: "Published", ARCHIVED: "Archived" }[s] ?? s;
+  }
   return { DRAFT: "Draft", PUBLISHED: "Terpublikasi", ARCHIVED: "Arsip" }[s] ?? s;
 }
-export function labelContributionStatus(s: string): string {
+export function labelContributionStatus(s: string, lang: "ID" | "EN" = "ID"): string {
+  if (lang === "EN") {
+    return {
+      SUBMITTED: "Submitted",
+      IN_REVIEW: "In Review",
+      NEEDS_REVISION: "Needs Revision",
+      APPROVED: "Approved",
+      REJECTED: "Rejected",
+      DRAFT: "Draft",
+    }[s] ?? s;
+  }
   return {
     SUBMITTED: "Diajukan",
     IN_REVIEW: "Menunggu Peninjauan",
@@ -82,9 +98,15 @@ export function labelContributionStatus(s: string): string {
     DRAFT: "Draft",
   }[s] ?? s;
 }
-export function labelMediaType(t: string): string {
+export function labelMediaType(t: string, lang: "ID" | "EN" = "ID"): string {
+  if (lang === "EN") {
+    return { IMAGE: "Image", AUDIO: "Audio", MODEL_3D: "3D Model", TEXTURE: "Texture", THUMBNAIL: "Thumbnail" }[t] ?? t;
+  }
   return { IMAGE: "Gambar", AUDIO: "Audio", MODEL_3D: "Model 3D", TEXTURE: "Tekstur", THUMBNAIL: "Thumbnail" }[t] ?? t;
 }
-export function labelSourceType(t: string): string {
+export function labelSourceType(t: string, lang: "ID" | "EN" = "ID"): string {
+  if (lang === "EN") {
+    return { BOOK: "Book", JOURNAL: "Journal", WEBSITE: "Website", MUSEUM: "Museum", ARCHIVE: "Archive", OTHER: "Other" }[t] ?? t;
+  }
   return { BOOK: "Buku", JOURNAL: "Jurnal", WEBSITE: "Situs Web", MUSEUM: "Museum", ARCHIVE: "Arsip", OTHER: "Lainnya" }[t] ?? t;
 }

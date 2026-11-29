@@ -108,7 +108,7 @@ export const TRANSLATIONS = {
     "chat.subtitle": "Asisten Kurasi Budaya Nusantara",
     "chat.welcome_heading": "Ada yang bisa saya bantu hari ini?",
     "chat.welcome_initial":
-      "Sampurasun! Saya asisten budaya AI WaraNusa. Tanyakan apa saja tentang warisan tradisi, filosofi arsitektur, atau instrumen musik Nusantara.",
+      "Halo! Saya asisten budaya AI WaraNusa. Tanyakan apa saja tentang warisan tradisi, filosofi arsitektur, atau instrumen musik Nusantara.",
     "chat.placeholder": "Tanya tradisi, rumah adat, musik...",
     "chat.placeholder_photo": "Tanya detail tentang foto ini...",
     "chat.photo_ready": "Foto siap dipindai",

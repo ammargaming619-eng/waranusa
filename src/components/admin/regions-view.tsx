@@ -24,6 +24,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState, ErrorState } from "@/components/shared/states";
 import { PROVINCES_38_DATASET } from "@/data/regions-38";
+import { useTranslation } from "@/lib/i18n-store";
 import { MapPin, Pencil, PlusCircle, Search, Trash2 } from "lucide-react";
 
 const ISLAND_LABELS: Record<string, string> = {
@@ -35,8 +36,17 @@ const ISLAND_LABELS: Record<string, string> = {
   MALUKU_PAPUA: "Maluku & Papua",
 };
 
-export function labelIslandGroup(g: string): string {
-  return ISLAND_LABELS[g] ?? g;
+const ISLAND_LABELS_EN: Record<string, string> = {
+  SUMATERA: "Sumatra",
+  JAWA: "Java",
+  BALI_NUSA_TENGGARA: "Bali & Nusa Tenggara",
+  KALIMANTAN: "Kalimantan",
+  SULAWESI: "Sulawesi",
+  MALUKU_PAPUA: "Maluku & Papua",
+};
+
+export function labelIslandGroup(g: string, lang: "ID" | "EN" = "ID"): string {
+  return (lang === "EN" ? ISLAND_LABELS_EN[g] : ISLAND_LABELS[g]) ?? g;
 }
 
 export function formatCoord(val: number | string | null | undefined, digits = 4): string {
@@ -62,6 +72,8 @@ interface FormState {
 const EMPTY: FormState = { code: "ID-", name: "", islandGroup: "", capital: "", summary: "", description: "", lat: "", lng: "" };
 
 export function RegionsView() {
+  const language = useTranslation((s) => s.language);
+  const isEn = language === "EN";
   const user = useAuth((s) => s.user);
   const canManage = !!user && (user.role === "SUPER_ADMIN" || user.role === "EDITOR");
 
@@ -146,14 +158,14 @@ export function RegionsView() {
   const validate = (): boolean => {
     const errs: Record<string, string> = {};
     if (!/^[A-Z]{2}-[A-Z0-9]{1,3}$/.test(form.code.trim().toUpperCase()))
-      errs.code = "Kode wajib berformat XX-XX (cth. ID-YO, JT-1).";
-    if (!form.name.trim()) errs.name = "Nama wilayah wajib diisi.";
-    if (!form.islandGroup) errs.islandGroup = "Pilih kelompok pulau.";
-    if (!form.summary.trim()) errs.summary = "Ringkasan wajib diisi.";
-    if (form.lat === "" || !Number.isFinite(Number(form.lat))) errs.lat = "Lintang (lat) wajib angka.";
-    if (form.lng === "" || !Number.isFinite(Number(form.lng))) errs.lng = "Bujur (lng) wajib angka.";
+      errs.code = isEn ? "Code must follow XX-XX format (e.g. ID-YO, JT-1)." : "Kode wajib berformat XX-XX (cth. ID-YO, JT-1).";
+    if (!form.name.trim()) errs.name = isEn ? "Region name is required." : "Nama wilayah wajib diisi.";
+    if (!form.islandGroup) errs.islandGroup = isEn ? "Select an island group." : "Pilih kelompok pulau.";
+    if (!form.summary.trim()) errs.summary = isEn ? "Summary is required." : "Ringkasan wajib diisi.";
+    if (form.lat === "" || !Number.isFinite(Number(form.lat))) errs.lat = isEn ? "Latitude (lat) must be a number." : "Lintang (lat) wajib angka.";
+    if (form.lng === "" || !Number.isFinite(Number(form.lng))) errs.lng = isEn ? "Longitude (lng) must be a number." : "Bujur (lng) wajib angka.";
     setFieldErrors(errs);
-    if (Object.keys(errs).length > 0) toast.error("Periksa kembali formulir wilayah.");
+    if (Object.keys(errs).length > 0) toast.error(isEn ? "Please check the region form." : "Periksa kembali formulir wilayah.");
     return Object.keys(errs).length === 0;
   };
 
@@ -173,10 +185,10 @@ export function RegionsView() {
     try {
       if (editing) {
         await api.admin.regions.update(editing.id, payload);
-        toast.success(`Wilayah “${payload.name}” diperbarui.`);
+        toast.success(isEn ? `Region "${payload.name}" updated.` : `Wilayah “${payload.name}” diperbarui.`);
       } else {
         await api.admin.regions.create(payload);
-        toast.success(`Wilayah “${payload.name}” ditambahkan.`);
+        toast.success(isEn ? `Region "${payload.name}" added.` : `Wilayah “${payload.name}” ditambahkan.`);
       }
       setDialogOpen(false);
       await listQ.refetch();
@@ -185,7 +197,7 @@ export function RegionsView() {
         if (e.fields) setFieldErrors(e.fields);
         toast.error(e.message);
       } else {
-        toast.error("Terjadi kesalahan tak terduga.");
+        toast.error(isEn ? "An unexpected error occurred." : "Terjadi kesalahan tak terduga.");
       }
     } finally {
       setSaving(false);
@@ -196,10 +208,10 @@ export function RegionsView() {
     setBusyDeleteId(r.id);
     try {
       await api.admin.regions.delete(r.id);
-      toast.success(`Wilayah “${r.name}” dihapus.`);
+      toast.success(isEn ? `Region "${r.name}" deleted.` : `Wilayah “${r.name}” dihapus.`);
       await listQ.refetch();
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : "Gagal menghapus wilayah.");
+      toast.error(e instanceof ApiError ? e.message : isEn ? "Failed to delete region." : "Gagal menghapus wilayah.");
     } finally {
       setBusyDeleteId(null);
     }
@@ -209,24 +221,25 @@ export function RegionsView() {
     <div className="mx-auto max-w-6xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold tracking-tight text-brand-ink sm:text-2xl">Wilayah</h1>
-          <p className="text-sm text-muted-foreground">Provinsi/daerah asal objek budaya — dipakai peta & katalog.</p>
+          <h1 className="text-xl font-extrabold tracking-tight text-brand-ink sm:text-2xl">{isEn ? "Regions" : "Wilayah"}</h1>
+          <p className="text-sm text-muted-foreground">
+            {isEn ? "Provinces/origin regions of cultural items — used across the map & catalog." : "Provinsi/daerah asal objek budaya — dipakai peta & katalog."}
+          </p>
         </div>
         {canManage && (
           <Button onClick={openCreate} className="bg-[#8C5E3C] hover:bg-[#6E472D] text-white font-bold cursor-pointer">
-            <PlusCircle className="h-4 w-4 mr-1.5" /> Wilayah
+            <PlusCircle className="h-4 w-4 mr-1.5" /> {isEn ? "Add Region" : "Wilayah"}
           </Button>
         )}
       </div>
 
-      {/* Search Bar Wilayah */}
       <Card className="p-3">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari provinsi, kode wilayah, ibu kota, atau kelompok pulau…"
+            placeholder={isEn ? "Search province, region code, capital, or island group..." : "Cari provinsi, kode wilayah, ibu kota, atau kelompok pulau…"}
             className="pl-9 h-10 text-xs sm:text-sm"
           />
         </div>
@@ -242,20 +255,25 @@ export function RegionsView() {
             ))}
           </div>
         ) : rows.length === 0 ? (
-          <EmptyState icon={MapPin} title="Belum ada wilayah" message="Tambahkan wilayah pertama untuk memetakan objek budaya." className="border-0 bg-transparent" />
+          <EmptyState
+            icon={MapPin}
+            title={isEn ? "No regions yet" : "Belum ada wilayah"}
+            message={isEn ? "Add your first region to map cultural items." : "Tambahkan wilayah pertama untuk memetakan objek budaya."}
+            className="border-0 bg-transparent"
+          />
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Kode</TableHead>
-                <TableHead>Nama</TableHead>
-                <TableHead className="hidden md:table-cell">Pulau</TableHead>
-                <TableHead className="hidden lg:table-cell">Ibu Kota</TableHead>
-                <TableHead className="hidden lg:table-cell">Koordinat</TableHead>
-                <TableHead className="text-right">Objek</TableHead>
+                <TableHead>{isEn ? "Code" : "Kode"}</TableHead>
+                <TableHead>{isEn ? "Name" : "Nama"}</TableHead>
+                <TableHead className="hidden md:table-cell">{isEn ? "Island" : "Pulau"}</TableHead>
+                <TableHead className="hidden lg:table-cell">{isEn ? "Capital" : "Ibu Kota"}</TableHead>
+                <TableHead className="hidden lg:table-cell">{isEn ? "Coordinates" : "Koordinat"}</TableHead>
+                <TableHead className="text-right">{isEn ? "Items" : "Objek"}</TableHead>
                 {canManage && (
                   <TableHead className="w-28 text-right">
-                    <span className="sr-only">Aksi</span>
+                    <span className="sr-only">{isEn ? "Actions" : "Aksi"}</span>
                   </TableHead>
                 )}
               </TableRow>
@@ -265,7 +283,7 @@ export function RegionsView() {
                 <TableRow key={r.id}>
                   <TableCell className="font-mono text-xs font-bold text-[#8C5E3C]">{r.code}</TableCell>
                   <TableCell className="font-semibold text-brand-ink">{r.name}</TableCell>
-                  <TableCell className="hidden text-sm md:table-cell">{labelIslandGroup(r.islandGroup)}</TableCell>
+                  <TableCell className="hidden text-sm md:table-cell">{labelIslandGroup(r.islandGroup, language)}</TableCell>
                   <TableCell className="hidden text-sm text-muted-foreground lg:table-cell">{r.capital || "-"}</TableCell>
                   <TableCell className="hidden text-xs tabular-nums text-muted-foreground lg:table-cell">
                     {formatCoord(r.lat)}, {formatCoord(r.lng)}
@@ -274,18 +292,22 @@ export function RegionsView() {
                   {canManage && (
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(r)} aria-label={`Edit wilayah ${r.name}`}>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(r)} aria-label={isEn ? `Edit region ${r.name}` : `Edit wilayah ${r.name}`}>
                           <Pencil className="h-4 w-4" />
                         </Button>
                         <ConfirmDialog
                           trigger={
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" aria-label={`Hapus wilayah ${r.name}`}>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" aria-label={isEn ? `Delete region ${r.name}` : `Hapus wilayah ${r.name}`}>
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           }
-                          title="Hapus wilayah?"
-                          description={`Wilayah “${r.name}” (${r.code}) akan dihapus. Jika masih dipakai objek budaya, server akan menolak.`}
-                          confirmLabel="Ya, hapus"
+                          title={isEn ? "Delete region?" : "Hapus wilayah?"}
+                          description={
+                            isEn
+                              ? `Region "${r.name}" (${r.code}) will be deleted. If still linked to cultural items, the server will reject the request.`
+                              : `Wilayah “${r.name}” (${r.code}) akan dihapus. Jika masih dipakai objek budaya, server akan menolak.`
+                          }
+                          confirmLabel={isEn ? "Yes, delete" : "Ya, hapus"}
                           destructive
                           loading={busyDeleteId === r.id}
                           onConfirm={() => void doDelete(r)}
@@ -299,45 +321,46 @@ export function RegionsView() {
           </Table>
         )}
       </Card>
-      <p className="text-xs text-muted-foreground">Total {rows.length} wilayah.</p>
+      <p className="text-xs text-muted-foreground">{isEn ? `Total ${rows.length} regions.` : `Total ${rows.length} wilayah.`}</p>
 
-      {/* Dialog create/edit */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>{editing ? `Edit Wilayah — ${editing.name}` : "Wilayah Baru"}</DialogTitle>
-            <DialogDescription>Wilayah menjadi dasar penanda peta dan pengelompokan katalog.</DialogDescription>
+            <DialogTitle>{editing ? `${isEn ? "Edit Region" : "Edit Wilayah"} — ${editing.name}` : isEn ? "New Region" : "Wilayah Baru"}</DialogTitle>
+            <DialogDescription>
+              {isEn ? "Regions serve as map markers and catalog groupings." : "Wilayah menjadi dasar penanda peta dan pengelompokan katalog."}
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="r-code">
-                  Kode <span className="text-destructive">*</span>
+                  {isEn ? "Code" : "Kode"} <span className="text-destructive">*</span>
                 </Label>
                 <Input id="r-code" value={form.code} onChange={(e) => set("code", e.target.value.toUpperCase())} placeholder="ID-YO" maxLength={6} className="font-mono" aria-required="true" aria-invalid={!!fieldErrors.code} />
                 {fieldErrors.code && <p className="text-xs font-medium text-destructive">{fieldErrors.code}</p>}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="r-name">
-                  Nama Wilayah <span className="text-destructive">*</span>
+                  {isEn ? "Region Name" : "Nama Wilayah"} <span className="text-destructive">*</span>
                 </Label>
-                <Input id="r-name" value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="cth. Daerah Istimewa Yogyakarta" aria-required="true" aria-invalid={!!fieldErrors.name} />
+                <Input id="r-name" value={form.name} onChange={(e) => set("name", e.target.value)} placeholder={isEn ? "e.g. Daerah Istimewa Yogyakarta" : "cth. Daerah Istimewa Yogyakarta"} aria-required="true" aria-invalid={!!fieldErrors.name} />
                 {fieldErrors.name && <p className="text-xs font-medium text-destructive">{fieldErrors.name}</p>}
               </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="r-island">
-                  Kelompok Pulau <span className="text-destructive">*</span>
+                  {isEn ? "Island Group" : "Kelompok Pulau"} <span className="text-destructive">*</span>
                 </Label>
                 <Select value={form.islandGroup || undefined} onValueChange={(v) => set("islandGroup", v)}>
                   <SelectTrigger id="r-island" className="w-full" aria-required="true">
-                    <SelectValue placeholder="Pilih kelompok pulau" />
+                    <SelectValue placeholder={isEn ? "Select island group" : "Pilih kelompok pulau"} />
                   </SelectTrigger>
                   <SelectContent>
                     {ISLAND_GROUPS.map((g) => (
                       <SelectItem key={g} value={g}>
-                        {labelIslandGroup(g)}
+                        {labelIslandGroup(g, language)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -345,32 +368,32 @@ export function RegionsView() {
                 {fieldErrors.islandGroup && <p className="text-xs font-medium text-destructive">{fieldErrors.islandGroup}</p>}
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="r-capital">Ibu Kota</Label>
-                <Input id="r-capital" value={form.capital} onChange={(e) => set("capital", e.target.value)} placeholder="cth. Yogyakarta" />
+                <Label htmlFor="r-capital">{isEn ? "Capital" : "Ibu Kota"}</Label>
+                <Input id="r-capital" value={form.capital} onChange={(e) => set("capital", e.target.value)} placeholder={isEn ? "e.g. Yogyakarta" : "cth. Yogyakarta"} />
               </div>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="r-summary">
-                Ringkasan <span className="text-destructive">*</span>
+                {isEn ? "Summary" : "Ringkasan"} <span className="text-destructive">*</span>
               </Label>
-              <Textarea id="r-summary" value={form.summary} onChange={(e) => set("summary", e.target.value)} rows={2} placeholder="Ikhtisar singkat wilayah…" aria-required="true" aria-invalid={!!fieldErrors.summary} />
+              <Textarea id="r-summary" value={form.summary} onChange={(e) => set("summary", e.target.value)} rows={2} placeholder={isEn ? "Brief regional overview..." : "Ikhtisar singkat wilayah…"} aria-required="true" aria-invalid={!!fieldErrors.summary} />
               {fieldErrors.summary && <p className="text-xs font-medium text-destructive">{fieldErrors.summary}</p>}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="r-desc">Deskripsi Lengkap</Label>
-              <Textarea id="r-desc" value={form.description} onChange={(e) => set("description", e.target.value)} rows={4} placeholder="Sejarah dan kekhasan budaya wilayah…" />
+              <Label htmlFor="r-desc">{isEn ? "Full Description" : "Deskripsi Lengkap"}</Label>
+              <Textarea id="r-desc" value={form.description} onChange={(e) => set("description", e.target.value)} rows={4} placeholder={isEn ? "Regional history and cultural highlights..." : "Sejarah dan kekhasan budaya wilayah…"} />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="r-lat">
-                  Lintang (lat) <span className="text-destructive">*</span>
+                  {isEn ? "Latitude (lat)" : "Lintang (lat)"} <span className="text-destructive">*</span>
                 </Label>
                 <Input id="r-lat" type="number" step="0.0001" value={form.lat} onChange={(e) => set("lat", e.target.value)} placeholder="-7.7956" className="tabular-nums" aria-required="true" aria-invalid={!!fieldErrors.lat} />
                 {fieldErrors.lat && <p className="text-xs font-medium text-destructive">{fieldErrors.lat}</p>}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="r-lng">
-                  Bujur (lng) <span className="text-destructive">*</span>
+                  {isEn ? "Longitude (lng)" : "Bujur (lng)"} <span className="text-destructive">*</span>
                 </Label>
                 <Input id="r-lng" type="number" step="0.0001" value={form.lng} onChange={(e) => set("lng", e.target.value)} placeholder="110.3695" className="tabular-nums" aria-required="true" aria-invalid={!!fieldErrors.lng} />
                 {fieldErrors.lng && <p className="text-xs font-medium text-destructive">{fieldErrors.lng}</p>}
@@ -379,11 +402,11 @@ export function RegionsView() {
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDialogOpen(false)} disabled={saving}>
-              Batal
+              {isEn ? "Cancel" : "Batal"}
             </Button>
             <Button onClick={() => void save()} disabled={saving} className="bg-[#8C5E3C] hover:bg-[#6E472D] text-white font-bold">
               {saving && <span className="mr-1 inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden />}
-              {editing ? "Simpan Perubahan" : "Tambah Wilayah"}
+              {editing ? (isEn ? "Save Changes" : "Simpan Perubahan") : isEn ? "Add Region" : "Tambah Wilayah"}
             </Button>
           </DialogFooter>
         </DialogContent>

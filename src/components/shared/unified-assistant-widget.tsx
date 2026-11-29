@@ -94,7 +94,7 @@ function compressImageFile(file: File, maxDim = 1024, quality = 0.85): Promise<M
 const INITIAL_MESSAGE: Message = {
   role: "assistant",
   content:
-    "Sampurasun! Saya asisten budaya AI WaraNusa. Tanyakan apa saja tentang warisan tradisi, filosofi arsitektur, atau instrumen musik Nusantara.",
+    "Halo! Saya asisten budaya AI WaraNusa. Tanyakan apa saja tentang warisan tradisi, filosofi arsitektur, atau instrumen musik Nusantara.",
 };
 
 interface QuickChip {
@@ -479,7 +479,7 @@ export function UnifiedAssistantWidget() {
 
   const welcomeText = t(
     "chat.welcome_initial",
-    "Sampurasun! Saya asisten budaya AI WaraNusa. Tanyakan apa saja tentang warisan tradisi, filosofi arsitektur, atau instrumen musik Nusantara."
+    "Halo! Saya asisten budaya AI WaraNusa. Tanyakan apa saja tentang warisan tradisi, filosofi arsitektur, atau instrumen musik Nusantara."
   );
 
   // State Chat
@@ -509,13 +509,22 @@ export function UnifiedAssistantWidget() {
     });
   }, [welcomeText]);
 
-  // ---------------- Load Storage on Mount ----------------
   useEffect(() => {
     try {
       const savedChat = sessionStorage.getItem(CHAT_STORAGE_KEY);
       if (savedChat) {
         const parsed = JSON.parse(savedChat);
-        if (Array.isArray(parsed) && parsed.length > 0) setMessages(parsed);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const migrated = parsed.map((m: Message, idx: number) =>
+            idx === 0 &&
+            m.role === "assistant" &&
+            typeof m.content === "string" &&
+            m.content.startsWith("Sampurasun!")
+              ? { ...m, content: welcomeText }
+              : m
+          );
+          setMessages(migrated);
+        }
       }
     } catch {}
   }, []);

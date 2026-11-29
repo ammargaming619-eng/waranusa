@@ -359,7 +359,7 @@ export function AdminShell({ route, children }: { route?: Route; children: React
                   <div className="text-sm font-bold text-[#2D1E12]">{user?.name}</div>
                   <div className="text-xs font-normal text-muted-foreground truncate">{user?.email}</div>
                   <div className="mt-1 inline-flex items-center rounded-md bg-[#8C5E3C]/10 px-2 py-0.5 text-[10px] font-bold text-[#8C5E3C]">
-                    {user ? labelRole(user.role) : ""}
+                    {user ? labelRole(user.role, language) : ""}
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator className="my-1 border-stone-100" />
