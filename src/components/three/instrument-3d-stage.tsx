@@ -82,6 +82,7 @@ function StudioEnvironment() {
     const envScene = new RoomEnvironment();
     const envTexture = pmremGenerator.fromScene(envScene).texture;
     scene.environment = envTexture;
+    scene.environmentIntensity = 0.35;
     return () => {
       scene.environment = null;
       envTexture.dispose();
@@ -405,7 +406,7 @@ function ReactiveInstrumentScene({
       {/* Podium Kayu Jati Museum Cerah */}
       <mesh position={[0, -0.06, 0]} receiveShadow>
         <cylinderGeometry args={[1.65, 1.82, 0.12, 48]} />
-        <meshStandardMaterial color="#FAF5EB" roughness={0.75} metalness={0.02} />
+        <meshStandardMaterial color="#D8C7AF" roughness={0.88} metalness={0.02} />
       </mesh>
 
       {/* Cincin Resonansi Suara Emas */}
@@ -1119,7 +1120,7 @@ export function Instrument3DStage({
       {/* PANGGUNG KANVAS 3D + OVERLAY INTERAKSI MULTI-INPUT */}
       <div
         ref={stageContainerRef}
-        className="relative h-[340px] xs:h-[380px] sm:h-[430px] md:h-[470px] w-full overflow-hidden rounded-2xl border border-[#C8B69F] bg-gradient-to-b from-[#DCCAB3] via-[#CBB69C] to-[#B79F81] select-none touch-none"
+        className="relative h-[340px] xs:h-[380px] sm:h-[430px] md:h-[470px] w-full overflow-hidden rounded-2xl border border-[#B89F82] bg-gradient-to-b from-[#CEBAA0] via-[#BC9F7E] to-[#A48766] select-none touch-none"
         onTouchStart={(e) => {
           if (e.touches.length > 0) {
             const touch = e.touches[0];
@@ -1551,25 +1552,26 @@ export function Instrument3DStage({
           camera={{ position: [0, 1.85, 3.65], fov: 42 }}
           frameloop={isStageVisible && (autoRotate || cameraAiEnabled) ? "always" : "demand"}
           gl={{
-            toneMapping: THREE.NeutralToneMapping,
-            toneMappingExposure: 0.98,
+            outputColorSpace: THREE.SRGBColorSpace,
+            toneMapping: THREE.ACESFilmicToneMapping,
+            toneMappingExposure: 0.90,
             antialias: true,
           }}
         >
           <ResponsiveInstrumentCamera />
           <StudioEnvironment />
-          {/* Pencahayaan Studio Alami & Terkalibrasi: Hangat, jernih, dan tidak membakar warna terang */}
-          <ambientLight intensity={0.60} />
-          <hemisphereLight args={["#FFFDF2", "#4A3522", 0.68]} />
+          <ambientLight intensity={0.28} color="#FFF3E0" />
+          <hemisphereLight args={["#F5EAD8", "#3D2614", 0.35]} />
           <directionalLight
             position={[5, 8, 5]}
-            intensity={1.05}
+            intensity={1.15}
+            color="#FFF5E4"
             castShadow
             shadow-mapSize-width={1024}
             shadow-mapSize-height={1024}
           />
-          <directionalLight position={[0, 3.5, 5.5]} intensity={0.55} color="#FFF8EE" />
-          <directionalLight position={[-4, 4, -4]} intensity={0.42} color="#FFF2DB" />
+          <directionalLight position={[0, 3.5, 5.5]} intensity={0.30} color="#FFEED8" />
+          <directionalLight position={[-4, 4, -4]} intensity={0.28} color="#FFE8C8" />
 
           <ReactiveInstrumentScene
             instrument={instrument}

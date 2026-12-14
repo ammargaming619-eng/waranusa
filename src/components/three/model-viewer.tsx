@@ -94,14 +94,14 @@ function StudioEnvironment() {
     // 1. Konfigurasi Renderer (sRGB Color Space & ACES Filmic Tone Mapping)
     gl.outputColorSpace = THREE.SRGBColorSpace;
     gl.toneMapping = THREE.ACESFilmicToneMapping;
-    gl.toneMappingExposure = 1.15;
+    gl.toneMappingExposure = 0.92;
 
     const pmremGenerator = new THREE.PMREMGenerator(gl);
     pmremGenerator.compileEquirectangularShader();
     const envScene = new RoomEnvironment();
     const envTexture = pmremGenerator.fromScene(envScene).texture;
     scene.environment = envTexture;
-    scene.environmentIntensity = 0.45;
+    scene.environmentIntensity = 0.30;
     return () => {
       scene.environment = null;
       envTexture.dispose();
@@ -135,7 +135,7 @@ function GltfModel({ url }: { url: string }) {
               stdMat.map.needsUpdate = true;
             }
             if (typeof stdMat.roughness === "number") {
-              stdMat.roughness = Math.max(0.35, Math.min(0.7, stdMat.roughness));
+              stdMat.roughness = Math.max(0.42, Math.min(0.82, stdMat.roughness));
             }
             if (typeof stdMat.metalness === "number") {
               stdMat.metalness = Math.min(stdMat.metalness, 0.08);
@@ -333,7 +333,7 @@ export default function ModelViewer({
     <div
       ref={wrapRef}
       className={cn(
-        "relative w-full overflow-hidden rounded-2xl border border-brand-line bg-brand-soft min-h-[300px]",
+        "relative w-full overflow-hidden rounded-2xl border border-[#C2AD92] bg-gradient-to-b from-[#D5C3AA] via-[#C3AE92] to-[#AC9374] min-h-[300px]",
         embedUrl && "flex flex-col",
         className,
       )}
@@ -468,7 +468,7 @@ export default function ModelViewer({
               gl={{
                 outputColorSpace: THREE.SRGBColorSpace,
                 toneMapping: THREE.ACESFilmicToneMapping,
-                toneMappingExposure: 1.15,
+                toneMappingExposure: 0.92,
                 antialias: true,
               }}
               onPointerMissed={() => setOpenHotspotId(null)}
@@ -476,18 +476,13 @@ export default function ModelViewer({
             >
               <ResponsiveCamera />
               <StudioEnvironment />
-              
-              {/* 1. Ambient Light Krem Hangat (intensity 0.5) */}
-              <ambientLight intensity={0.5} color="#fff6e8" />
-              
-              {/* 2. Hemisphere Light: Sky putih '#ffffff', Ground pantulan kayu/tanah '#593b1d' (intensity 0.6) */}
-              <hemisphereLight color="#ffffff" groundColor="#593b1d" intensity={0.6} />
-              
-              {/* 3. Directional Light Utama (Key Light) */}
+
+              <ambientLight intensity={0.28} color="#FFF3E0" />
+              <hemisphereLight color="#F5EAD8" groundColor="#4A2E16" intensity={0.35} />
               <directionalLight
                 position={[5, 10, 7]}
-                intensity={1.8}
-                color="#fff9ed"
+                intensity={1.25}
+                color="#FFF5E4"
                 castShadow
                 shadow-mapSize-width={1024}
                 shadow-mapSize-height={1024}
@@ -499,12 +494,10 @@ export default function ModelViewer({
                 shadow-camera-far={20}
                 shadow-bias={-0.0004}
               />
-
-              {/* 4. Directional Light Sekunder (Rim/Fill Light dari arah berlawanan untuk garis tegas atap/sisi gelap) */}
               <directionalLight
                 position={[-5, 5, -5]}
-                intensity={0.6}
-                color="#fff9ed"
+                intensity={0.35}
+                color="#FFEBD2"
               />
 
               <ContinuouslyRotatingGroup spin={spin}>
@@ -567,7 +560,7 @@ export default function ModelViewer({
                 position={[0, -0.91, 0]}
               >
                 <circleGeometry args={[3.4, 48]} />
-                <meshStandardMaterial color="#FAF5EB" roughness={0.85} metalness={0} />
+                <meshStandardMaterial color="#D8C7AF" roughness={0.9} metalness={0} />
               </mesh>
 
               <OrbitControls
