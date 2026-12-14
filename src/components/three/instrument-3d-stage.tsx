@@ -4,6 +4,8 @@ import * as React from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, useGLTF } from "@react-three/drei";
+
+useGLTF.preload("/models/instruments/jawa-tengah.glb");
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
   Camera,
